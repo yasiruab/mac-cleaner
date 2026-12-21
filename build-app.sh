@@ -41,14 +41,23 @@ PLIST
 # Disk Access by the app's signing identity, so a stable certificate keeps
 # the permission across rebuilds; an ad-hoc signature changes every build and
 # makes macOS forget it. Override with SIGN_IDENTITY="..." ./build-app.sh
+# The certificate is picked by its SHA-1 hash, not its name: two certificates
+# can share a name (an old revoked one and its replacement), and codesign
+# refuses an ambiguous name. Revoked or expired certificates are skipped.
 IDENTITY="${SIGN_IDENTITY:-}"
+IDENTITY_NAME="$IDENTITY"
 if [ -z "$IDENTITY" ]; then
-    IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
-        | awk -F'"' '/"(Apple Development|Developer ID Application|Mac Developer):/ {print $2; exit}')"
+    LINE="$(security find-identity -v -p codesigning 2>/dev/null \
+        | grep -E '"(Apple Development|Developer ID Application|Mac Developer):' \
+        | grep -v 'CSSMERR_' | head -n 1 || true)"
+    if [ -n "$LINE" ]; then
+        IDENTITY="$(echo "$LINE" | awk '{print $2}')"
+        IDENTITY_NAME="$(echo "$LINE" | awk -F'"' '{print $2}') ($IDENTITY)"
+    fi
 fi
 
 if [ -n "$IDENTITY" ]; then
-    echo "Signing with: $IDENTITY"
+    echo "Signing with: $IDENTITY_NAME"
     codesign --force --timestamp=none --sign "$IDENTITY" "$APP"
 else
     echo "No developer certificate found; signing ad hoc."
