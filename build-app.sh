@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds a release copy of Mac Cleaner and wraps it in a .app bundle so macOS
-# can grant it Full Disk Access. Output: build/Mac Cleaner.app
+# Builds a release copy of Mac Cleaner and wraps it in a .app bundle
+# so it can be moved to /Applications. Output: build/Mac Cleaner.app
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -61,11 +61,10 @@ if [ -n "$IDENTITY" ]; then
     codesign --force --timestamp=none --sign "$IDENTITY" "$APP"
 else
     echo "No developer certificate found; signing ad hoc."
-    echo "Full Disk Access will need turning on again after each rebuild."
+    echo "(Only matters if you turn on Full Disk Access, which is optional.)"
     codesign --force --sign - "$APP"
 fi
 codesign --verify --verbose=1 "$APP"
 
 echo "Done: $APP"
-echo "Move it to /Applications, open it, then grant Full Disk Access in"
-echo "System Settings › Privacy & Security › Full Disk Access."
+echo "Move it to /Applications and open it. Full Disk Access is optional."
