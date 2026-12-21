@@ -27,8 +27,10 @@ struct CleanupView: View {
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear {
-            if cleanup.items.isEmpty { cleanup.refresh() }
+        .task {
+            // Give saved results a moment to load before measuring from scratch.
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if cleanup.items.isEmpty && cleanup.measuredAt == nil { cleanup.refresh() }
         }
         .sheet(item: $review) { batch in
             ReviewSheet(batch: batch) { moved in
@@ -45,6 +47,11 @@ struct CleanupView: View {
                 Text("Cleanup").font(.title2.bold())
                 Text("Things that are usually safe to remove. Everything goes to the Trash first.")
                     .foregroundStyle(.secondary)
+                if let measuredAt = cleanup.measuredAt {
+                    Text("Sizes measured \(measuredAt.formatted(date: .abbreviated, time: .shortened)). Press Rescan to measure again.")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
             }
             Spacer()
             Stepper(value: $cleanup.options.oldDownloadDays, in: 1...365, step: 7) {

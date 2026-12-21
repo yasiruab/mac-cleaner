@@ -19,6 +19,9 @@ struct SpaceMapView: View {
         VStack(spacing: 0) {
             if scan.isScanning {
                 scanningView
+            } else if scan.isLoadingSaved && scan.root == nil {
+                ProgressView("Loading your last scan…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let current {
                 content(for: current)
             } else {
@@ -155,6 +158,24 @@ struct SpaceMapView: View {
                     .truncationMode(.middle)
             }
             Spacer()
+            if let scannedAt = scan.scannedAt {
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text("Last scanned")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(scannedAt.formatted(date: .abbreviated, time: .shortened))
+                        .font(.callout.weight(.medium))
+                    Text(scannedAt.formatted(.relative(presentation: .named)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Button {
+                    if let url = scan.scannedURL { scan.startScan(at: url) }
+                } label: {
+                    Label("Rescan", systemImage: "arrow.clockwise")
+                }
+                .help("Scan this again to get up-to-date sizes")
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -352,11 +373,6 @@ struct SpaceMapView: View {
                 }
             }
             Spacer()
-            if let scannedAt = scan.scannedAt {
-                Text("Scanned \(scannedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-            }
             Button("Move to Trash…") {
                 review = ReviewBatch(items: chosen.map {
                     CleanupItem(url: $0.url, title: FriendlyNames.title(for: $0), size: $0.size)

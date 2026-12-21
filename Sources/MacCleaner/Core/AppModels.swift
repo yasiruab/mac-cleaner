@@ -15,10 +15,33 @@ final class ScanModel: ObservableObject {
     /// Bumped whenever the tree changes in place, so views redraw.
     @Published private(set) var revision = 0
 
+    /// True while the saved scan from last time is being read at launch.
+    @Published private(set) var isLoadingSaved = false
+
     private var task: Task<Void, Never>?
+    /// Results shown before the current scan started, restored if it's stopped.
+    private var previous: (root: FileNode?, largeFiles: [LargeFile], scannedAt: Date?)?
+
+    init() {
+        isLoadingSaved = true
+        Task {
+            let saved = await Task.detached(priority: .userInitiated) { ResultsStore.loadScan() }.value
+            // A scan started meanwhile wins over the saved one.
+            if let saved, self.root == nil, !self.isScanning {
+                self.root = saved.root
+                self.largeFiles = saved.largeFiles
+                self.scannedAt = saved.scannedAt
+            }
+            self.isLoadingSaved = false
+        }
+    }
+
+    /// The folder the shown results are for.
+    var scannedURL: URL? { root?.url }
 
     func startScan(at url: URL) {
         cancel()
+        previous = (root, largeFiles, scannedAt)
         isScanning = true
         root = nil
         largeFiles = []
@@ -47,10 +70,23 @@ final class ScanModel: ObservableObject {
             }
             poller.cancel()
             guard let self else { return }
+            if Task.isCancelled {
+                // Stopped part-way: go back to the last complete results.
+                if let previous = self.previous {
+                    self.root = previous.root
+                    self.largeFiles = previous.largeFiles
+                    self.scannedAt = previous.scannedAt
+                }
+                self.previous = nil
+                return
+            }
+            let now = Date()
             self.root = result.root
             self.largeFiles = result.largeFiles
             self.isScanning = false
-            self.scannedAt = Date()
+            self.scannedAt = now
+            self.previous = nil
+            self.persist()
         }
     }
 
@@ -60,6 +96,13 @@ final class ScanModel: ObservableObject {
         isScanning = false
     }
 
+    /// Saves the shown results so they appear again next launch.
+    private func persist() {
+        guard let root, let scannedAt else { return }
+        let snapshot = ResultsStore.snapshot(root: root, largeFiles: largeFiles, scannedAt: scannedAt)
+        Task.detached(priority: .utility) { ResultsStore.write(snapshot) }
+    }
+
     /// Removes trashed paths from the tree and the large files list, and
     /// subtracts their sizes from every parent folder.
     func removeItems(atPaths paths: Set<String>) {
@@ -67,6 +110,7 @@ final class ScanModel: ObservableObject {
         largeFiles.removeAll { paths.contains($0.url.canonicalPath) }
         if let root { prune(root, paths: paths) }
         revision += 1
+        persist()
     }
 
     private func prune(_ node: FileNode, paths: Set<String>) {
@@ -98,6 +142,27 @@ final class CleanupModel: ObservableObject {
     @Published private(set) var trashSize: Int64 = 0
     @Published var selected: Set<CleanupItem.ID> = []
     @Published var options = CleanupOptions()
+    /// When the shown Cleanup sizes were measured.
+    @Published private(set) var measuredAt: Date?
+
+    init() {
+        Task {
+            let saved = await Task.detached(priority: .userInitiated) { ResultsStore.loadCleanup() }.value
+            if let saved, self.items.isEmpty, !self.isLoading {
+                self.items = saved.items
+                self.trashSize = saved.trashSize
+                self.measuredAt = saved.measuredAt
+            }
+        }
+    }
+
+    private func persist() {
+        guard let measuredAt else { return }
+        let items = self.items, trash = self.trashSize
+        Task.detached(priority: .utility) {
+            ResultsStore.saveCleanup(items: items, trashSize: trash, measuredAt: measuredAt)
+        }
+    }
 
     func refresh() {
         guard !isLoading else { return }
@@ -115,6 +180,8 @@ final class CleanupModel: ObservableObject {
             self.items = found.0
             self.trashSize = found.1
             self.isLoading = false
+            self.measuredAt = Date()
+            self.persist()
         }
     }
 
@@ -137,6 +204,7 @@ final class CleanupModel: ObservableObject {
         Task {
             let size = await Task.detached { CleanupRules.trashSize() }.value
             self.trashSize = size
+            self.persist()
         }
     }
 }
