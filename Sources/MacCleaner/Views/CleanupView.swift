@@ -26,6 +26,7 @@ struct CleanupView: View {
             Divider()
             footer
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
             if cleanup.items.isEmpty { cleanup.refresh() }
         }
@@ -139,9 +140,10 @@ struct CleanupView: View {
                 }
                 Spacer()
                 Button("Open Trash") { openTrash() }
-                Text(cleanup.trashSize.formattedBytes)
+                Text(FullDiskAccess.isGranted ? cleanup.trashSize.formattedBytes : "Needs Full Disk Access")
+                    .foregroundStyle(FullDiskAccess.isGranted ? Color.primary : Color.orange)
                     .font(.headline.monospacedDigit())
-                    .frame(width: 80, alignment: .trailing)
+                    .frame(minWidth: 80, alignment: .trailing)
             }
             .padding(.vertical, 4)
         }

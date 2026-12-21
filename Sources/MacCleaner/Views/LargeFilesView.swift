@@ -83,6 +83,7 @@ struct LargeFilesView: View {
             Divider()
             footer
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .sheet(item: $review) { batch in
             ReviewSheet(batch: batch) { moved in
                 scan.removeItems(atPaths: moved)
