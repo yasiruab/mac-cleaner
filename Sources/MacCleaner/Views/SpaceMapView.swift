@@ -314,17 +314,15 @@ struct SpaceMapView: View {
             } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            Text(FriendlyNames.title(for: node))
+                        Text(FriendlyNames.title(for: node))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if node.isUnreadable {
+                            Label("Unreachable due to disk access restrictions", systemImage: "lock")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .truncationMode(.middle)
-                            if node.isUnreadable {
-                                Text("Unreachable due to disk access restrictions")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        if let detail = FriendlyNames.detail(for: node) {
+                        } else if let detail = FriendlyNames.detail(for: node) {
                             Text(detail)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
