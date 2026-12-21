@@ -46,7 +46,7 @@ open "build/Mac Cleaner.app"
 
 Then move it to `/Applications`. The app works without Full Disk Access: it
 measures everything it can reach and marks private folders (Mail, Safari, app
-containers, the Trash) as "not measured". Turning it on in **System Settings ›
+containers, the Trash) as unreachable due to disk access restrictions. Turning it on in **System Settings ›
 Privacy & Security › Full Disk Access** is optional and lets those be measured too.
 
 `build-app.sh` signs the app with your Apple Development certificate (the one

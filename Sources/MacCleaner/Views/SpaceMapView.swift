@@ -116,7 +116,9 @@ struct SpaceMapView: View {
     // MARK: - Results
 
     private func content(for node: FileNode) -> some View {
-        let items = node.children.filter { $0.size > 0 }
+        // Folders macOS wouldn't let us read stay in the list (marked as
+        // unreachable) so it's clear they weren't counted.
+        let items = node.children.filter { $0.size > 0 || $0.isUnreadable }
         let hiddenEmpty = node.children.count - items.count
         let slices = makeSlices(for: node)
 
@@ -317,7 +319,7 @@ struct SpaceMapView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             if node.isUnreadable {
-                                Text("private, not measured")
+                                Text("Unreachable due to disk access restrictions")
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
                             }
@@ -331,7 +333,7 @@ struct SpaceMapView: View {
                         SizeBar(fraction: parent.size > 0 ? Double(node.size) / Double(parent.size) : 0)
                     }
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(node.size.formattedBytes).monospacedDigit()
+                        Text(node.isUnreadable && node.size == 0 ? "–" : node.size.formattedBytes).monospacedDigit()
                         Text(percent(node.size, of: parent.size))
                             .font(.caption)
                             .monospacedDigit()

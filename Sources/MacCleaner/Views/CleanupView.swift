@@ -147,10 +147,11 @@ struct CleanupView: View {
                 }
                 Spacer()
                 Button("Open Trash") { openTrash() }
-                Text(FullDiskAccess.isGranted ? cleanup.trashSize.formattedBytes : "Not measured")
+                Text(FullDiskAccess.isGranted ? cleanup.trashSize.formattedBytes : "Unreachable")
                     .foregroundStyle(FullDiskAccess.isGranted ? Color.primary : Color.secondary)
                     .font(.headline.monospacedDigit())
                     .frame(minWidth: 80, alignment: .trailing)
+                    .help(FullDiskAccess.isGranted ? "" : "Unreachable due to disk access restrictions")
             }
             .padding(.vertical, 4)
         }
