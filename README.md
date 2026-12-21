@@ -1,3 +1,58 @@
 # Mac Cleaner
 
-Personal macOS app to see what is taking disk space and safely reclaim it.
+A small personal macOS app that shows what's taking up disk space and helps you
+reclaim it safely. SwiftUI, macOS 14 or newer.
+
+## What it does
+
+- **Space Map**: scans your home folder, any folder, or the whole disk and shows
+  folders and files by size, with a donut chart. Double-click to drill in.
+- **Cleanup**: measures the usual space hogs and lets you tick what to remove:
+  - App caches (`~/Library/Caches`) and logs (`~/Library/Logs`)
+  - Xcode: DerivedData, old Archives, device support files, simulator caches
+  - Developer caches: npm, Homebrew, pip, CocoaPods, Yarn, pnpm, Gradle, Cargo, Go
+  - Downloads: installers/archives (.dmg, .pkg, .zip, …) and items older than N days
+  - Shows how big your Trash is
+- **Large Files**: the biggest files from the last scan, filterable by size.
+- **History**: a log of everything the app moved to the Trash.
+
+## Safety
+
+- **Nothing is deleted.** Items are moved to the Trash with macOS's own API, so you
+  can put them back. Space is freed only when you empty the Trash yourself.
+- **You always review first.** Every action opens a list of exact paths and sizes
+  and waits for you to confirm.
+- **Protected locations** are never touched (see `SafetyGuard.swift`): anything
+  outside your home folder, Documents, Desktop, iCloud Drive, cloud storage
+  folders, Mail, Messages, Keychains, app containers, Preferences, iPhone backups,
+  Photos libraries, `.ssh`. Key folders like `~/Library` or `~/Downloads` can't be
+  trashed themselves, only things inside them.
+- Every move is logged to
+  `~/Library/Application Support/MacCleaner/trash-log.json`.
+
+## Run it
+
+Needs Xcode 15 or newer (or its command line tools).
+
+**Quick try (from Xcode):** open `Package.swift` in Xcode, pick the *MacCleaner*
+scheme and *My Mac*, press ⌘R.
+
+**As a real app (recommended):**
+
+```bash
+./build-app.sh
+open "build/Mac Cleaner.app"
+```
+
+Then move it to `/Applications` and turn it on in **System Settings › Privacy &
+Security › Full Disk Access**. Without that, folders like Mail, Safari, app
+containers and the Trash can't be measured. The app shows a banner until it has
+access.
+
+Note: the app is signed ad hoc, so after rebuilding you may need to switch Full
+Disk Access off and on again for the new build.
+
+## Not in v1 yet
+
+Duplicate finder, app uninstaller, Docker image cleanup, deleting unavailable
+simulators (`xcrun simctl delete unavailable`), scheduled scans.

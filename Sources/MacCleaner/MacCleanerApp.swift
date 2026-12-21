@@ -1,0 +1,31 @@
+import AppKit
+import SwiftUI
+
+@main
+struct MacCleanerApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var scan = ScanModel()
+    @StateObject private var cleanup = CleanupModel()
+    @StateObject private var log = LogStore()
+
+    var body: some Scene {
+        WindowGroup("Mac Cleaner") {
+            ContentView()
+                .environmentObject(scan)
+                .environmentObject(cleanup)
+                .environmentObject(log)
+                .frame(minWidth: 960, minHeight: 620)
+        }
+        .windowToolbarStyle(.unified)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Needed when run with `swift run` (no .app bundle) so the window comes to the front.
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
