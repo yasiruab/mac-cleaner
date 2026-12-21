@@ -24,16 +24,25 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
-                Section("Mac Cleaner") {
+            // A plain stack instead of List: on the target Mac the
+            // List-based sidebar rendered no rows at all.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mac Cleaner")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 4)
                     ForEach(SidebarItem.allCases) { item in
-                        NavigationLink(value: item) {
-                            Label(item.rawValue, systemImage: item.icon)
+                        SidebarRow(item: item, isSelected: (selection ?? .spaceMap) == item) {
+                            selection = item
                         }
                     }
                 }
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
         } detail: {
             VStack(spacing: 0) {
@@ -50,6 +59,28 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+    }
+}
+
+struct SidebarRow: View {
+    let item: SidebarItem
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(item.rawValue, systemImage: item.icon)
+                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(isSelected ? Color.accentColor : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
