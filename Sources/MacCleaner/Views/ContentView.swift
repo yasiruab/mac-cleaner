@@ -20,35 +20,21 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 }
 
 struct ContentView: View {
-    @State private var selection: SidebarItem? = .spaceMap
+    @State private var selection: SidebarItem = .spaceMap
 
     var body: some View {
-        NavigationSplitView {
-            // A plain stack instead of List: on the target Mac the
-            // List-based sidebar rendered no rows at all.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Mac Cleaner")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 4)
-                    ForEach(SidebarItem.allCases) { item in
-                        SidebarRow(item: item, isSelected: (selection ?? .spaceMap) == item) {
-                            selection = item
-                        }
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190)
-        } detail: {
+        // A hand-made two-column layout. NavigationSplitView's sidebar column
+        // rendered nothing at all on the target Mac (not a List, not plain
+        // buttons), so this avoids it entirely.
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 200)
+                .background(.regularMaterial)
+            Divider()
             VStack(spacing: 0) {
                 FullDiskAccessBanner()
                 Group {
-                    switch selection ?? .spaceMap {
+                    switch selection {
                     case .spaceMap: SpaceMapView()
                     case .cleanup: CleanupView()
                     case .largeFiles: LargeFilesView()
@@ -59,6 +45,25 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Mac Cleaner")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 4)
+            ForEach(SidebarItem.allCases) { item in
+                SidebarRow(item: item, isSelected: selection == item) {
+                    selection = item
+                }
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 12)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
