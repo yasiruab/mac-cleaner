@@ -2,12 +2,15 @@ import AppKit
 import Charts
 import SwiftUI
 
+/// Shows what takes space in a folder, in plain language: a donut chart of the
+/// biggest items with a colour key, and a list sorted biggest first whose
+/// colour dots match the chart.
 struct SpaceMapView: View {
     @EnvironmentObject private var scan: ScanModel
     @EnvironmentObject private var cleanup: CleanupModel
     @EnvironmentObject private var log: LogStore
     @State private var path: [FileNode] = []
-    @State private var selection: Set<FileNode.ID> = []
+    @State private var checked: Set<FileNode.ID> = []
     @State private var review: ReviewBatch?
 
     private var current: FileNode? { path.last ?? scan.root }
@@ -28,17 +31,17 @@ struct SpaceMapView: View {
             ReviewSheet(batch: batch) { moved in
                 scan.removeItems(atPaths: moved)
                 cleanup.removeItems(atPaths: moved)
-                selection = []
+                checked = []
             }
             .environmentObject(log)
         }
         .onChange(of: scan.root) { _, _ in
             path = []
-            selection = []
+            checked = []
         }
     }
 
-    // MARK: Pieces
+    // MARK: - Toolbar
 
     @ToolbarContentBuilder
     private var scanToolbar: some ToolbarContent {
@@ -73,6 +76,8 @@ struct SpaceMapView: View {
         }
     }
 
+    // MARK: - Empty and scanning states
+
     private var emptyView: some View {
         ContentUnavailableView {
             Label("No scan yet", systemImage: "chart.pie")
@@ -97,157 +102,288 @@ struct SpaceMapView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: 500)
+            Text("A full home folder can take a few minutes.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
             Button("Stop Scan") { scan.cancel() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    // MARK: - Results
+
     private func content(for node: FileNode) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            breadcrumb
-            HSplitView {
-                chart(for: node)
-                    .frame(minWidth: 260, idealWidth: 320, maxWidth: 420)
-                    .padding()
-                list(for: node)
-                    .frame(minWidth: 380)
+        let items = node.children.filter { $0.size > 0 }
+        let hiddenEmpty = node.children.count - items.count
+        let slices = makeSlices(for: node)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            header(for: node)
+            Divider()
+            HStack(alignment: .top, spacing: 0) {
+                chartPanel(for: node, slices: slices)
+                    .frame(width: 300)
+                Divider()
+                itemList(items, parent: node, slices: slices, hiddenEmpty: hiddenEmpty)
             }
+            .frame(maxHeight: .infinity)
             Divider()
             actionBar(for: node)
         }
-        .id(scan.revision)
     }
 
-    private var breadcrumb: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                if let root = scan.root {
-                    Button(root.url.displayPath) { path = []; selection = [] }
-                        .buttonStyle(.link)
+    private func header(for node: FileNode) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            if !path.isEmpty {
+                Button {
+                    path.removeLast()
+                    checked = []
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
                 }
-                ForEach(Array(path.enumerated()), id: \.element.id) { index, node in
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-                    Button(node.name) {
-                        path = Array(path.prefix(index + 1))
-                        selection = []
-                    }
-                    .buttonStyle(.link)
-                }
+                .help("Go back up one folder")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title(for: node))
+                    .font(.title2.bold())
+                Text("Uses \(node.size.formattedBytes). Biggest items are at the top. Click a folder to see what's inside it.")
+                    .foregroundStyle(.secondary)
+                Text(node.url.displayPath)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
+
+    private func title(for node: FileNode) -> String {
+        if node.url.canonicalPath == Paths.home.canonicalPath { return "Your home folder" }
+        if node.url.path == "/" { return "Your whole disk" }
+        return FriendlyNames.title(for: node)
+    }
+
+    // MARK: Chart
 
     private struct Slice: Identifiable {
-        let id: Int
+        let id: UUID
+        let node: FileNode?
         let name: String
         let size: Int64
+        let color: Color
     }
 
-    private func slices(for node: FileNode) -> [Slice] {
-        let top = node.children.prefix(8)
-        var result = top.enumerated().map { Slice(id: $0.offset, name: $0.element.name, size: $0.element.size) }
-        let rest = node.children.dropFirst(8).reduce(Int64(0)) { $0 + $1.size }
-        if rest > 0 { result.append(Slice(id: 99, name: "Everything else", size: rest)) }
+    private static let palette: [Color] = [
+        .blue, .orange, .green, .purple, .red, .teal, .yellow, .pink,
+    ]
+
+    private func makeSlices(for node: FileNode) -> [Slice] {
+        let items = node.children.filter { $0.size > 0 }
+        var result = items.prefix(Self.palette.count).enumerated().map { index, child in
+            Slice(id: child.id, node: child, name: FriendlyNames.title(for: child),
+                  size: child.size, color: Self.palette[index])
+        }
+        let rest = items.dropFirst(Self.palette.count).reduce(Int64(0)) { $0 + $1.size }
+        if rest > 0 {
+            result.append(Slice(id: UUID(), node: nil, name: "Everything else", size: rest, color: .gray.opacity(0.45)))
+        }
         return result
     }
 
-    private func chart(for node: FileNode) -> some View {
-        VStack {
-            Chart(slices(for: node)) { slice in
-                SectorMark(
-                    angle: .value("Size", Double(slice.size)),
-                    innerRadius: .ratio(0.58),
-                    angularInset: 1
-                )
-                .foregroundStyle(by: .value("Item", slice.name))
-                .cornerRadius(3)
-            }
-            .chartLegend(position: .bottom, alignment: .leading, spacing: 8)
-            .chartBackground { proxy in
-                GeometryReader { geo in
-                    if let frame = proxy.plotFrame {
-                        let rect = geo[frame]
-                        VStack(spacing: 2) {
-                            Text(node.size.formattedBytes).font(.title2.bold())
-                            Text(node.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .frame(width: rect.width * 0.5)
-                        .position(x: rect.midX, y: rect.midY)
+    private func chartPanel(for node: FileNode, slices: [Slice]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Chart(slices) { slice in
+                    SectorMark(
+                        angle: .value("Size", Double(slice.size)),
+                        innerRadius: .ratio(0.6),
+                        angularInset: 1
+                    )
+                    .foregroundStyle(slice.color)
+                    .cornerRadius(3)
+                }
+                .chartLegend(.hidden)
+                .frame(height: 220)
+                .overlay {
+                    VStack(spacing: 2) {
+                        Text(node.size.formattedBytes).font(.title2.bold())
+                        Text("in total").font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                .padding(.bottom, 6)
+
+                Text("Colour key")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                ForEach(slices) { slice in
+                    legendRow(slice, total: node.size)
+                }
             }
+            .padding(16)
         }
     }
 
-    private func list(for node: FileNode) -> some View {
-        List(node.children, selection: $selection) { child in
-            row(child, parentSize: node.size)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { drill(into: child) }
-                .contextMenu {
-                    if child.canDrillDown {
-                        Button("Open") { drill(into: child) }
-                    }
-                    if !child.isSynthetic {
-                        Button("Reveal in Finder") { revealInFinder(child.url) }
-                        Divider()
-                        Button("Move to Trash…") { reviewNodes([child]) }
-                            .disabled(!SafetyGuard.isAllowed(child.url))
-                    }
-                }
+    private func legendRow(_ slice: Slice, total: Int64) -> some View {
+        Button {
+            if let child = slice.node { open(child) }
+        } label: {
+            HStack(spacing: 8) {
+                Circle().fill(slice.color).frame(width: 10, height: 10)
+                Text(slice.name).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 4)
+                Text(slice.size.formattedBytes)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Text(percent(slice.size, of: total))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 36, alignment: .trailing)
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .help(slice.node?.canDrillDown == true ? "Click to see what's inside \(slice.name)" : slice.name)
     }
 
-    private func row(_ node: FileNode, parentSize: Int64) -> some View {
-        HStack(spacing: 10) {
+    // MARK: List
+
+    private func itemList(_ items: [FileNode], parent: FileNode, slices: [Slice], hiddenEmpty: Int) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(items) { child in
+                    row(child, parent: parent, color: slices.first { $0.id == child.id }?.color)
+                    Divider().padding(.leading, 16)
+                }
+                if hiddenEmpty > 0 {
+                    Text("\(hiddenEmpty) empty item\(hiddenEmpty == 1 ? "" : "s") not shown")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .padding()
+                }
+            }
+        }
+        .id(parent.id) // start at the top whenever the folder changes
+    }
+
+    private func row(_ node: FileNode, parent: FileNode, color: Color?) -> some View {
+        let protection = node.isSynthetic ? "A group of small files, not a single item" : SafetyGuard.protectionReason(for: node.url)
+        return HStack(spacing: 10) {
+            Toggle("", isOn: checkBinding(node))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(protection != nil)
+                .help(protection.map { "Can't be moved to the Trash: \($0)" } ?? "Tick to move this to the Trash")
+
+            Circle()
+                .fill(color ?? Color.gray.opacity(0.45))
+                .frame(width: 8, height: 8)
+
             Image(systemName: icon(for: node))
                 .foregroundStyle(node.isDirectory ? Color.accentColor : .secondary)
                 .frame(width: 18)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(node.name).lineLimit(1).truncationMode(.middle)
-                    if node.isUnreadable {
-                        Text("no access").font(.caption2).foregroundStyle(.orange)
+
+            Button {
+                open(node)
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(FriendlyNames.title(for: node))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            if node.isUnreadable {
+                                Text("can't read: needs Full Disk Access")
+                                    .font(.caption2)
+                                    .foregroundStyle(.orange)
+                            }
+                        }
+                        if let detail = FriendlyNames.detail(for: node) {
+                            Text(detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        SizeBar(fraction: parent.size > 0 ? Double(node.size) / Double(parent.size) : 0)
                     }
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(node.size.formattedBytes).monospacedDigit()
+                        Text(percent(node.size, of: parent.size))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(width: 80, alignment: .trailing)
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(node.canDrillDown ? Color.secondary : Color.clear)
                 }
-                SizeBar(fraction: parentSize > 0 ? Double(node.size) / Double(parentSize) : 0)
+                .contentShape(Rectangle())
             }
-            Text(node.size.formattedBytes)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 80, alignment: .trailing)
-            if node.canDrillDown {
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            .buttonStyle(.plain)
+            .help(node.canDrillDown ? "Click to see what's inside" : "Click to show it in Finder")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .contextMenu {
+            if !node.isSynthetic {
+                Button("Show in Finder") { revealInFinder(node.url) }
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func actionBar(for node: FileNode) -> some View {
-        let chosen = node.children.filter { selection.contains($0.id) && !$0.isSynthetic }
+        let chosen = node.children.filter { checked.contains($0.id) }
         let total = chosen.reduce(Int64(0)) { $0 + $1.size }
         return HStack {
-            Text(chosen.isEmpty ? "Double-click a folder to open it. Select items to move them to the Trash."
-                                : "\(chosen.count) selected · \(total.formattedBytes)")
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                if chosen.isEmpty {
+                    Text("Tick anything you no longer need, then press Move to Trash.")
+                    Text("Nothing is deleted until you empty the Trash yourself.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("\(chosen.count) ticked · \(total.formattedBytes) to free").font(.headline)
+                    Text("You'll see the full list before anything moves.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Spacer()
             if let scannedAt = scan.scannedAt {
                 Text("Scanned \(scannedAt.formatted(date: .omitted, time: .shortened))")
                     .font(.callout)
                     .foregroundStyle(.tertiary)
             }
-            Button("Reveal in Finder") { chosen.forEach { revealInFinder($0.url) } }
-                .disabled(chosen.isEmpty)
-            Button("Review & Move to Trash…") { reviewNodes(chosen) }
-                .buttonStyle(.borderedProminent)
-                .disabled(chosen.isEmpty)
+            Button("Move to Trash…") {
+                review = ReviewBatch(items: chosen.map {
+                    CleanupItem(url: $0.url, title: FriendlyNames.title(for: $0), size: $0.size)
+                })
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(chosen.isEmpty)
         }
         .padding(12)
     }
 
-    // MARK: Actions
+    // MARK: - Helpers
+
+    private func checkBinding(_ node: FileNode) -> Binding<Bool> {
+        Binding(
+            get: { checked.contains(node.id) },
+            set: { on in
+                if on { checked.insert(node.id) } else { checked.remove(node.id) }
+            }
+        )
+    }
+
+    private func percent(_ size: Int64, of total: Int64) -> String {
+        guard total > 0, size > 0 else { return "" }
+        let p = Double(size) / Double(total) * 100
+        return p < 1 ? "<1%" : "\(Int(p.rounded()))%"
+    }
 
     private func icon(for node: FileNode) -> String {
         if node.isSynthetic { return "doc.on.doc" }
@@ -255,16 +391,13 @@ struct SpaceMapView: View {
         return "doc"
     }
 
-    private func drill(into node: FileNode) {
-        guard node.canDrillDown else { return }
-        path.append(node)
-        selection = []
-    }
-
-    private func reviewNodes(_ nodes: [FileNode]) {
-        let items = nodes.filter { !$0.isSynthetic }.map { CleanupItem(url: $0.url, title: $0.name, size: $0.size) }
-        guard !items.isEmpty else { return }
-        review = ReviewBatch(items: items)
+    private func open(_ node: FileNode) {
+        if node.canDrillDown {
+            path.append(node)
+            checked = []
+        } else if !node.isSynthetic {
+            revealInFinder(node.url)
+        }
     }
 
     private func chooseFolder() {
