@@ -57,7 +57,7 @@ enum CleanupCategoryID: String, CaseIterable, Identifiable, Sendable {
         case .xcode:
             "Build products (DerivedData), old archives, device support files and simulator caches. Xcode recreates what it needs."
         case .devCaches:
-            "Package manager download caches (npm, Homebrew, pip, CocoaPods, Yarn, Gradle). They re-download on demand."
+            "Download caches for developer tools (npm, Homebrew, Gradle, pip, ~/.cache and more). Tools download them again when needed."
         case .downloads:
             "Installers and archives in Downloads, plus anything added more than the chosen number of days ago."
         }
@@ -108,7 +108,12 @@ enum CleanupRules {
     private static func xcodeItems() -> [CleanupItem] {
         var result: [CleanupItem] = []
         for url in children(of: "Library/Developer/Xcode/DerivedData") {
-            result.append(CleanupItem(url: url, detail: "DerivedData: build products", size: DiskScanner.allocatedSize(of: url)))
+            // Folders are named "<Project>-<random letters>".
+            var project = url.lastPathComponent
+            if let dash = project.lastIndex(of: "-") { project = String(project[..<dash]) }
+            result.append(CleanupItem(url: url, title: "\(project) build files",
+                                      detail: "Xcode rebuilds these the next time you build \(project)",
+                                      size: DiskScanner.allocatedSize(of: url)))
         }
         for url in children(of: "Library/Developer/Xcode/Archives") {
             result.append(CleanupItem(url: url, title: "Archives from \(url.lastPathComponent)",
@@ -144,10 +149,27 @@ enum CleanupRules {
             (".cargo/registry/cache", "Cargo download cache"),
             ("go/pkg/mod/cache/download", "Go module download cache"),
         ]
-        return candidates.compactMap { rel, title in
+        var items: [CleanupItem] = candidates.compactMap { rel, title in
             guard let url = existing(rel) else { return nil }
             return CleanupItem(url: url, title: title, size: DiskScanner.allocatedSize(of: url))
         }
+        // ~/.cache holds caches for many command-line tools; list each one.
+        let known: [String: (String, String)] = [
+            "huggingface": ("Hugging Face AI models", "Downloaded AI models, downloaded again when a tool needs them"),
+            "pip": ("pip cache (~/.cache)", "Python package downloads"),
+            "uv": ("uv cache", "Python package downloads"),
+            "node-gyp": ("node-gyp cache", "Build headers for JavaScript packages"),
+            "puppeteer": ("Puppeteer browsers", "Test browsers, downloaded again when needed"),
+            "ms-playwright": ("Playwright browsers", "Test browsers, downloaded again when needed"),
+            "torch": ("PyTorch cache", "Downloaded AI model weights"),
+        ]
+        for url in children(of: ".cache") where url.lastPathComponent != "pip" {
+            let name = url.lastPathComponent
+            if name.hasPrefix(".") { continue }
+            let (title, detail) = known[name] ?? ("\(name) cache", "Cache in ~/.cache, usually rebuilt by the tool that made it")
+            items.append(CleanupItem(url: url, title: title, detail: detail, size: DiskScanner.allocatedSize(of: url)))
+        }
+        return items
     }
 
     private static func downloadItems(olderThanDays days: Int) -> [CleanupItem] {

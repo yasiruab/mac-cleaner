@@ -24,8 +24,7 @@ enum SafetyGuard {
         "Library/Group Containers",
         "Library/Preferences",
         "Library/Accounts",
-        "Library/Application Support/MobileSync", // iPhone / iPad backups
-        "Library/Application Support/AddressBook",
+        "Library/Application Support",         // apps' own data: removing it can break the app
         "Library/Calendars",
         "Library/Safari",
         ".ssh",
@@ -38,7 +37,6 @@ enum SafetyGuard {
         "Library",
         "Library/Caches",
         "Library/Logs",
-        "Library/Application Support",
         "Library/Developer",
         "Library/Developer/Xcode",
         "Library/Developer/Xcode/DerivedData",
