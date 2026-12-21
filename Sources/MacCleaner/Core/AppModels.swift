@@ -1,0 +1,187 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Space scan
+
+@MainActor
+final class ScanModel: ObservableObject {
+    @Published private(set) var root: FileNode?
+    @Published private(set) var largeFiles: [LargeFile] = []
+    @Published private(set) var isScanning = false
+    @Published private(set) var filesScanned = 0
+    @Published private(set) var bytesScanned: Int64 = 0
+    @Published private(set) var currentPath = ""
+    @Published private(set) var scannedAt: Date?
+    /// Bumped whenever the tree changes in place, so views redraw.
+    @Published private(set) var revision = 0
+
+    private var task: Task<Void, Never>?
+
+    func startScan(at url: URL) {
+        cancel()
+        isScanning = true
+        root = nil
+        largeFiles = []
+        filesScanned = 0
+        bytesScanned = 0
+
+        let counter = ScanCounter()
+        let scanTask = Task.detached(priority: .userInitiated) {
+            DiskScanner.scan(root: url, counter: counter)
+        }
+
+        task = Task { [weak self] in
+            let poller = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    let s = counter.snapshot
+                    self?.filesScanned = s.files
+                    self?.bytesScanned = s.bytes
+                    self?.currentPath = s.path
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                }
+            }
+            let result = await withTaskCancellationHandler {
+                await scanTask.value
+            } onCancel: {
+                scanTask.cancel()
+            }
+            poller.cancel()
+            guard let self else { return }
+            self.root = result.root
+            self.largeFiles = result.largeFiles
+            self.isScanning = false
+            self.scannedAt = Date()
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        isScanning = false
+    }
+
+    /// Removes trashed paths from the tree and the large files list, and
+    /// subtracts their sizes from every parent folder.
+    func removeItems(atPaths paths: Set<String>) {
+        guard !paths.isEmpty else { return }
+        largeFiles.removeAll { paths.contains($0.url.canonicalPath) }
+        if let root { prune(root, paths: paths) }
+        revision += 1
+    }
+
+    private func prune(_ node: FileNode, paths: Set<String>) {
+        var removed: Int64 = 0
+        node.children.removeAll { child in
+            guard !child.isSynthetic, paths.contains(child.url.canonicalPath) else { return false }
+            removed += child.size
+            return true
+        }
+        if removed > 0 {
+            var n: FileNode? = node
+            while let current = n {
+                current.size -= removed
+                n = current.parent
+            }
+        }
+        for child in node.children where child.isDirectory {
+            prune(child, paths: paths)
+        }
+    }
+}
+
+// MARK: - Cleanup categories
+
+@MainActor
+final class CleanupModel: ObservableObject {
+    @Published private(set) var items: [CleanupCategoryID: [CleanupItem]] = [:]
+    @Published private(set) var isLoading = false
+    @Published private(set) var trashSize: Int64 = 0
+    @Published var selected: Set<CleanupItem.ID> = []
+    @Published var options = CleanupOptions()
+
+    func refresh() {
+        guard !isLoading else { return }
+        isLoading = true
+        selected = []
+        let options = self.options
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { () -> ([CleanupCategoryID: [CleanupItem]], Int64) in
+                var result: [CleanupCategoryID: [CleanupItem]] = [:]
+                for category in CleanupCategoryID.allCases {
+                    result[category] = CleanupRules.find(category, options: options)
+                }
+                return (result, CleanupRules.trashSize())
+            }.value
+            self.items = found.0
+            self.trashSize = found.1
+            self.isLoading = false
+        }
+    }
+
+    func total(of category: CleanupCategoryID) -> Int64 {
+        (items[category] ?? []).reduce(0) { $0 + $1.size }
+    }
+
+    var selectedItems: [CleanupItem] {
+        CleanupCategoryID.allCases.flatMap { items[$0] ?? [] }.filter { selected.contains($0.id) }
+    }
+
+    var selectedTotal: Int64 { selectedItems.reduce(0) { $0 + $1.size } }
+
+    func removeItems(atPaths paths: Set<String>) {
+        for key in items.keys {
+            items[key]?.removeAll { paths.contains($0.url.canonicalPath) }
+        }
+        let remaining = Set(items.values.flatMap { $0.map(\.id) })
+        selected = selected.intersection(remaining)
+        Task {
+            let size = await Task.detached { CleanupRules.trashSize() }.value
+            self.trashSize = size
+        }
+    }
+}
+
+// MARK: - History log
+
+@MainActor
+final class LogStore: ObservableObject {
+    @Published private(set) var entries: [TrashLogEntry] = []
+
+    static var fileURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MacCleaner", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("trash-log.json")
+    }
+
+    init() {
+        if let data = try? Data(contentsOf: Self.fileURL),
+           let decoded = try? JSONDecoder.iso.decode([TrashLogEntry].self, from: data) {
+            entries = decoded
+        }
+    }
+
+    func append(_ new: [TrashLogEntry]) {
+        entries.insert(contentsOf: new, at: 0)
+        if let data = try? JSONEncoder.iso.encode(entries) {
+            try? data.write(to: Self.fileURL, options: .atomic)
+        }
+    }
+}
+
+private extension JSONEncoder {
+    static var iso: JSONEncoder {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.prettyPrinted]
+        return e
+    }
+}
+
+private extension JSONDecoder {
+    static var iso: JSONDecoder {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }
+}
