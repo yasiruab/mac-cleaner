@@ -37,8 +37,25 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signature so macOS will run it and remember Full Disk Access.
-codesign --force --sign - "$APP"
+# Sign with a real certificate when one is available. macOS remembers Full
+# Disk Access by the app's signing identity, so a stable certificate keeps
+# the permission across rebuilds; an ad-hoc signature changes every build and
+# makes macOS forget it. Override with SIGN_IDENTITY="..." ./build-app.sh
+IDENTITY="${SIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ]; then
+    IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+        | awk -F'"' '/"(Apple Development|Developer ID Application|Mac Developer):/ {print $2; exit}')"
+fi
+
+if [ -n "$IDENTITY" ]; then
+    echo "Signing with: $IDENTITY"
+    codesign --force --timestamp=none --sign "$IDENTITY" "$APP"
+else
+    echo "No developer certificate found; signing ad hoc."
+    echo "Full Disk Access will need turning on again after each rebuild."
+    codesign --force --sign - "$APP"
+fi
+codesign --verify --verbose=1 "$APP"
 
 echo "Done: $APP"
 echo "Move it to /Applications, open it, then grant Full Disk Access in"

@@ -49,8 +49,11 @@ Security › Full Disk Access**. Without that, folders like Mail, Safari, app
 containers and the Trash can't be measured. The app shows a banner until it has
 access.
 
-Note: the app is signed ad hoc, so after rebuilding you may need to switch Full
-Disk Access off and on again for the new build.
+`build-app.sh` signs the app with your Apple Development certificate (the one
+Xcode creates) when it finds one, so Full Disk Access stays on across rebuilds.
+The first time, macOS may ask to let `codesign` use the key: choose Always Allow.
+Without a certificate it signs ad hoc, and Full Disk Access has to be switched
+on again after each rebuild.
 
 ## Not in v1 yet
 
