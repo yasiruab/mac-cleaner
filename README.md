@@ -44,10 +44,10 @@ scheme and *My Mac*, press ⌘R.
 open "build/Mac Cleaner.app"
 ```
 
-Then move it to `/Applications` and turn it on in **System Settings › Privacy &
-Security › Full Disk Access**. Without that, folders like Mail, Safari, app
-containers and the Trash can't be measured. The app shows a banner until it has
-access.
+Then move it to `/Applications`. The app works without Full Disk Access: it
+measures everything it can reach and marks private folders (Mail, Safari, app
+containers, the Trash) as "not measured". Turning it on in **System Settings ›
+Privacy & Security › Full Disk Access** is optional and lets those be measured too.
 
 `build-app.sh` signs the app with your Apple Development certificate (the one
 Xcode creates) when it finds one, so Full Disk Access stays on across rebuilds.

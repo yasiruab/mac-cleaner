@@ -147,8 +147,8 @@ struct CleanupView: View {
                 }
                 Spacer()
                 Button("Open Trash") { openTrash() }
-                Text(FullDiskAccess.isGranted ? cleanup.trashSize.formattedBytes : "Needs Full Disk Access")
-                    .foregroundStyle(FullDiskAccess.isGranted ? Color.primary : Color.orange)
+                Text(FullDiskAccess.isGranted ? cleanup.trashSize.formattedBytes : "Not measured")
+                    .foregroundStyle(FullDiskAccess.isGranted ? Color.primary : Color.secondary)
                     .font(.headline.monospacedDigit())
                     .frame(minWidth: 80, alignment: .trailing)
             }

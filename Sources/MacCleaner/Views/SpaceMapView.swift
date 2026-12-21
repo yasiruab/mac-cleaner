@@ -317,9 +317,9 @@ struct SpaceMapView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             if node.isUnreadable {
-                                Text("can't read: needs Full Disk Access")
+                                Text("private, not measured")
                                     .font(.caption2)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                         if let detail = FriendlyNames.detail(for: node) {
