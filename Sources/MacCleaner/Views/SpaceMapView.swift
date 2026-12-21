@@ -14,8 +14,6 @@ struct SpaceMapView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            toolbar
-            Divider()
             if scan.isScanning {
                 scanningView
             } else if let current {
@@ -24,6 +22,8 @@ struct SpaceMapView: View {
                 emptyView
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .toolbar { scanToolbar }
         .sheet(item: $review) { batch in
             ReviewSheet(batch: batch) { moved in
                 scan.removeItems(atPaths: moved)
@@ -40,35 +40,37 @@ struct SpaceMapView: View {
 
     // MARK: Pieces
 
-    private var toolbar: some View {
-        HStack {
+    @ToolbarContentBuilder
+    private var scanToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
             if scan.isScanning {
-                Button("Stop") { scan.cancel() }
+                Button {
+                    scan.cancel()
+                } label: {
+                    Label("Stop Scan", systemImage: "stop.circle")
+                }
+                .help("Stop the scan")
             } else {
                 Button {
                     scan.startScan(at: Paths.home)
                 } label: {
                     Label("Scan Home Folder", systemImage: "house")
                 }
+                .help("Scan your home folder")
                 Button {
                     chooseFolder()
                 } label: {
                     Label("Scan Folder…", systemImage: "folder")
                 }
+                .help("Choose a folder to scan")
                 Button {
                     scan.startScan(at: URL(fileURLWithPath: "/"))
                 } label: {
                     Label("Scan Whole Disk", systemImage: "internaldrive")
                 }
-            }
-            Spacer()
-            if let scannedAt = scan.scannedAt, !scan.isScanning {
-                Text("Scanned \(scannedAt.formatted(date: .omitted, time: .shortened))")
-                    .foregroundStyle(.secondary)
-                    .font(.callout)
+                .help("Scan the whole disk")
             }
         }
-        .padding(12)
     }
 
     private var emptyView: some View {
@@ -80,11 +82,13 @@ struct SpaceMapView: View {
             Button("Scan Home Folder") { scan.startScan(at: Paths.home) }
                 .buttonStyle(.borderedProminent)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var scanningView: some View {
         VStack(spacing: 12) {
             ProgressView()
+            Text("Scanning…").font(.headline)
             Text("\(scan.filesScanned.formatted()) files · \(scan.bytesScanned.formattedBytes)")
                 .font(.title3.monospacedDigit())
             Text(scan.currentPath)
@@ -93,6 +97,7 @@ struct SpaceMapView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: 500)
+            Button("Stop Scan") { scan.cancel() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -228,6 +233,11 @@ struct SpaceMapView: View {
                                 : "\(chosen.count) selected · \(total.formattedBytes)")
                 .foregroundStyle(.secondary)
             Spacer()
+            if let scannedAt = scan.scannedAt {
+                Text("Scanned \(scannedAt.formatted(date: .omitted, time: .shortened))")
+                    .font(.callout)
+                    .foregroundStyle(.tertiary)
+            }
             Button("Reveal in Finder") { chosen.forEach { revealInFinder($0.url) } }
                 .disabled(chosen.isEmpty)
             Button("Review & Move to Trash…") { reviewNodes(chosen) }

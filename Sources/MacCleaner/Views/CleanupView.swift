@@ -26,6 +26,7 @@ struct CleanupView: View {
             Divider()
             footer
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
             if cleanup.items.isEmpty { cleanup.refresh() }
         }

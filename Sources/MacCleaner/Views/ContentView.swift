@@ -24,9 +24,16 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarItem.allCases, selection: $selection) { item in
-                Label(item.rawValue, systemImage: item.icon)
+            List(selection: $selection) {
+                Section("Mac Cleaner") {
+                    ForEach(SidebarItem.allCases) { item in
+                        NavigationLink(value: item) {
+                            Label(item.rawValue, systemImage: item.icon)
+                        }
+                    }
+                }
             }
+            .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
         } detail: {
             VStack(spacing: 0) {
@@ -39,8 +46,9 @@ struct ContentView: View {
                     case .history: HistoryView()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 }
