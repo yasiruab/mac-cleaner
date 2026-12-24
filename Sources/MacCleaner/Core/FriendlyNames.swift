@@ -29,7 +29,7 @@ enum FriendlyNames {
         "CoreSimulator": "iPhone and iPad simulators",
         "Containers": "Data for App Store apps",
         "Group Containers": "Data shared between apps",
-        "Application Support": "Files your apps keep, such as chats and downloads. The apps are counted separately.",
+        "Application Support": "Files your apps keep, such as chats and downloads",
         "Mobile Documents": "Files stored in iCloud Drive",
         "Messages": "Messages history and attachments",
         "Mail": "Mail messages and attachments",
@@ -58,17 +58,22 @@ enum FriendlyNames {
     private static let systemTitles: [String: String] = [
         "/Library": "Shared library",
         "/private": "Temporary and working files",
-        "/opt": "Command-line tools",
+        "/Library/Application Support": "Shared app data",
+        "/opt": "Developer tools",
         "/System/Volumes/Data/System": "macOS downloads",
-        "/System/Volumes/Data/usr": "Other command-line tools",
+        "/System/Volumes/Data/usr": "Other tools",
     ]
 
     private static let systemDetails: [String: String] = [
         "/Library": "App files, tools and settings shared by everyone on this Mac",
         "/private": "Files macOS and apps are using now, plus logs",
+        "/Library/Application Support": "Files apps keep for everyone on this Mac",
         "/opt": "Tools installed with Homebrew and similar",
         "/System/Volumes/Data/System": "Extras macOS downloads, such as voices, fonts, AI models and simulators",
     ]
+
+    /// True for folders this file has a plain name or explanation for.
+    static func knows(_ node: FileNode) -> Bool { titles[node.name] != nil || details[node.name] != nil }
 
     static func title(for node: FileNode) -> String {
         if node.isSynthetic { return node.name }
