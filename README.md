@@ -23,7 +23,8 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   - Downloads: installers/archives (.dmg, .pkg, .zip, …) and items older than N days
   - Shows how big your Trash is
 - **Apps**: installed apps by size, counting the data each keeps in Application Support
-  and Caches, with when it was last used. Only shows, removes nothing. macOS updates can
+  and Caches, with when it was last used. Tick apps to move them and
+  their data to the Trash. macOS updates can
   wipe the system's own record of use, so older dates are estimated from when an app last
   changed its files. Hardly used means no sign of use for 90 days.
 - **Large Files**: the biggest files from the last scan, filterable by size.
@@ -35,7 +36,12 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   can put them back. Space is freed only when you empty the Trash yourself.
 - **You always review first.** Every action opens a list of exact paths and sizes
   and waits for you to confirm.
-- **Protected locations** are never touched (see `SafetyGuard.swift`): anything
+- **Removing an app** moves only the app itself and folders that match it in
+  `~/Library/Application Support` and `~/Library/Caches`. Open apps, folders another app
+  also uses, and data macOS keeps private are left alone. macOS stops apps from
+  changing each other, so Whiskling asks Finder to move most apps, which needs your OK
+  the first time.
+- **Protected locations** are never touched otherwise (see `SafetyGuard.swift`): anything
   outside your home folder, Documents, Desktop, iCloud Drive, cloud storage
   folders, Mail, Messages, Keychains, app containers, Preferences, iPhone backups,
   Photos libraries, `.ssh`. Key folders like `~/Library` or `~/Downloads` can't be
@@ -79,5 +85,5 @@ ships in the app.
 
 ## Not in v1 yet
 
-Duplicate finder, app uninstaller, Docker image cleanup, deleting unavailable
+Duplicate finder, Docker image cleanup, deleting unavailable
 simulators (`xcrun simctl delete unavailable`), scheduled scans.
