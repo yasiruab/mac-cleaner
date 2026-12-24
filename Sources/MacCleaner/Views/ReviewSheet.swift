@@ -72,10 +72,16 @@ struct ReviewSheet: View {
                 .frame(minHeight: 200)
 
                 HStack {
+                    if isWorking {
+                        Text("Moving. If macOS asks a question, answer it to carry on.")
+                            .font(.caption)
+                            .foregroundStyle(Theme.soft)
+                    }
                     Spacer()
                     Button("Cancel", role: .cancel) { dismiss() }
                         .buttonStyle(PillButtonStyle())
                         .keyboardShortcut(.cancelAction)
+                        .disabled(isWorking)
                     Button(role: .destructive) {
                         moveToTrash()
                     } label: {
@@ -95,6 +101,7 @@ struct ReviewSheet: View {
         .background(Theme.ground)
         .foregroundStyle(Theme.cream)
         .preferredColorScheme(.dark)
+        .interactiveDismissDisabled(isWorking)
     }
 
     private func row(_ item: CleanupItem, note: String?) -> some View {
@@ -119,12 +126,18 @@ struct ReviewSheet: View {
         let failed = results.filter { !$0.succeeded }
         let freed = moved.reduce(Int64(0)) { $0 + $1.size }
 
-        Label("Moved \(moved.count) item\(moved.count == 1 ? "" : "s") (\(freed.formattedBytes)) to the Trash",
-              systemImage: "checkmark.circle.fill")
-            .font(Theme.display(21))
-            .foregroundStyle(Theme.mint)
-        Text("Empty the Trash in Finder to actually free the space.")
-            .foregroundStyle(Theme.soft)
+        if moved.isEmpty {
+            Label("Nothing was moved", systemImage: "exclamationmark.circle.fill")
+                .font(Theme.display(21))
+                .foregroundStyle(Theme.yellow)
+        } else {
+            Label("Moved \(moved.count) item\(moved.count == 1 ? "" : "s") (\(freed.formattedBytes)) to the Trash",
+                  systemImage: "checkmark.circle.fill")
+                .font(Theme.display(21))
+                .foregroundStyle(Theme.mint)
+            Text("Empty the Trash in Finder to actually free the space.")
+                .foregroundStyle(Theme.soft)
+        }
 
         if !failed.isEmpty {
             Text("\(failed.count) item\(failed.count == 1 ? "" : "s") couldn't be moved:")
