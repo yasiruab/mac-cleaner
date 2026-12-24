@@ -138,6 +138,16 @@ struct BroomView: View {
                     .accessibilityHidden(true)
                 }
             }
+            .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                guard case .active(let point) = phase,
+                      let slice = slice(at: point, center: center, inner: inner, outer: outer) else { return }
+                if slice.id != highlighted { onHover(slice) }
+            }
+            .onTapGesture { point in
+                if let slice = slice(at: point, center: center, inner: inner, outer: outer) { onOpen(slice) }
+            }
+            .contextMenu { menu }
         }
         .onAppear {
             if reduceMotion {
@@ -153,21 +163,34 @@ struct BroomView: View {
         let shape = BristleShape(start: spread ? item.start : 90 + (item.start - 90) * 0.25,
                                  end: spread ? item.end : 90 + (item.end - 90) * 0.25,
                                  center: center, inner: inner, outer: isUp ? outer + 10 : outer)
-        return Button {
-            onOpen(item.slice)
-        } label: {
-            shape.fill(item.slice.color).contentShape(shape)
-        }
-        .buttonStyle(.plain)
-        .onHover { if $0 { onHover(item.slice) } }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isUp)
-        .accessibilityLabel("\(item.slice.name), \(item.slice.size.formattedBytes)")
-        .contextMenu {
-            if let node = item.slice.node, !node.isSynthetic {
-                Button("Show in Finder") { revealInFinder(node.url) }
-                if canTick(node) {
-                    Button(isTicked(node) ? "Untick" : "Tick for the Trash") { onTick(node) }
-                }
+        return shape
+            .fill(item.slice.color)
+            .allowsHitTesting(false) // see slice(at:)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isUp)
+            .accessibilityElement()
+            .accessibilityLabel("\(item.slice.name), \(item.slice.size.formattedBytes)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onOpen(item.slice) }
+    }
+
+    /// The bristle under a point. Worked out from the angle, because every
+    /// bristle's view covers the whole chart and the top one would otherwise
+    /// take every click.
+    private func slice(at point: CGPoint, center: CGPoint, inner: CGFloat, outer: CGFloat) -> BroomSlice? {
+        let dx = point.x - center.x, dy = point.y - center.y
+        let distance = hypot(dx, dy)
+        guard distance >= inner, distance <= outer + 10 else { return nil }
+        let degrees = atan2(dy, dx) * 180 / .pi
+        return placed.first { degrees >= $0.start && degrees < $0.end }?.slice
+    }
+
+    /// Right-click menu for the bristle the pointer is on.
+    @ViewBuilder
+    private var menu: some View {
+        if let node = slices.first(where: { $0.id == highlighted })?.node, !node.isSynthetic {
+            Button("Show \(FriendlyNames.title(for: node)) in Finder") { revealInFinder(node.url) }
+            if canTick(node) {
+                Button(isTicked(node) ? "Untick" : "Tick for the Trash") { onTick(node) }
             }
         }
     }

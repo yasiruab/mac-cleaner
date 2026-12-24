@@ -61,7 +61,8 @@ struct SweepScreen<Side: View, Content: View>: View {
                     }
                 }
             }
-            .frame(width: 236, alignment: .leading)
+            .frame(width: 224, alignment: .leading)
+            .padding(.trailing, 18)
             .padding(.leading, 28)
             .padding(.top, 50)
             .padding(.bottom, 26)
@@ -109,8 +110,8 @@ struct Headline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(value).font(Theme.display(54)).monospacedDigit()
-                Text(unit).font(Theme.display(22))
+                Text(value).font(Theme.display(44)).monospacedDigit()
+                Text(unit).font(Theme.display(19))
             }
             .lineLimit(1)
             .minimumScaleFactor(0.5)
