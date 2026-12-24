@@ -120,8 +120,12 @@ struct SpaceMapView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: 460)
-            Text("A full home folder can take a few minutes.")
-                .foregroundStyle(Theme.soft)
+            Text(scan.isStalled
+                 ? "Waiting for macOS. It may be asking if Whiskling can access this folder. Either answer is fine, and the scan carries on."
+                 : "A full home folder can take a few minutes.")
+                .foregroundStyle(scan.isStalled ? Theme.yellow : Theme.soft)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 440)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

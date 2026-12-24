@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// One bristle of the broom.
@@ -32,8 +33,8 @@ struct BristleShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let rounding: CGFloat = 6
-        let gap = min(6, outer * 0.016) // half the gap between bristles, rounding included
+        let rounding = min(6, outer * 0.03)
+        let gap = rounding / 2 + max(1.2, min(3, outer * 0.007)) // half the gap between bristles, rounding included
         let span = (end - start) * .pi / 180
         guard span > 0.002, outer > inner else { return Path() }
 
@@ -138,6 +139,20 @@ struct BroomView: View {
                     .accessibilityHidden(true)
                 }
             }
+            .overlay {
+                MouseArea(
+                    onMove: { point in
+                        if let slice = slice(at: point, center: center, inner: inner, outer: outer),
+                           slice.id != highlighted { onHover(slice) }
+                    },
+                    onClick: { point in
+                        if let slice = slice(at: point, center: center, inner: inner, outer: outer) { onOpen(slice) }
+                    },
+                    menuItems: { point in
+                        menuItems(for: slice(at: point, center: center, inner: inner, outer: outer))
+                    })
+                    .accessibilityHidden(true)
+            }
         }
         .onAppear {
             if reduceMotion {
@@ -153,23 +168,35 @@ struct BroomView: View {
         let shape = BristleShape(start: spread ? item.start : 90 + (item.start - 90) * 0.25,
                                  end: spread ? item.end : 90 + (item.end - 90) * 0.25,
                                  center: center, inner: inner, outer: isUp ? outer + 10 : outer)
-        return Button {
-            onOpen(item.slice)
-        } label: {
-            shape.fill(item.slice.color).contentShape(shape)
+        return shape
+            .fill(item.slice.color)
+            .allowsHitTesting(false) // see slice(at:)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isUp)
+            .accessibilityElement()
+            .accessibilityLabel("\(item.slice.name), \(item.slice.size.formattedBytes)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onOpen(item.slice) }
+    }
+
+    /// The bristle under a point. Worked out from the angle, because every
+    /// bristle's view covers the whole chart and the top one would otherwise
+    /// take every click.
+    private func slice(at point: CGPoint, center: CGPoint, inner: CGFloat, outer: CGFloat) -> BroomSlice? {
+        let dx = point.x - center.x, dy = point.y - center.y
+        let distance = hypot(dx, dy)
+        guard distance >= inner, distance <= outer + 10 else { return nil }
+        let degrees = atan2(dy, dx) * 180 / .pi
+        return placed.first { degrees >= $0.start && degrees < $0.end }?.slice
+    }
+
+    /// Right-click menu for one bristle.
+    private func menuItems(for slice: BroomSlice?) -> [MouseArea.MenuItem] {
+        guard let node = slice?.node, !node.isSynthetic else { return [] }
+        var items = [MouseArea.MenuItem(title: "Show in Finder") { revealInFinder(node.url) }]
+        if canTick(node) {
+            items.append(.init(title: isTicked(node) ? "Untick" : "Tick for the Trash") { onTick(node) })
         }
-        .buttonStyle(.plain)
-        .onHover { if $0 { onHover(item.slice) } }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isUp)
-        .accessibilityLabel("\(item.slice.name), \(item.slice.size.formattedBytes)")
-        .contextMenu {
-            if let node = item.slice.node, !node.isSynthetic {
-                Button("Show in Finder") { revealInFinder(node.url) }
-                if canTick(node) {
-                    Button(isTicked(node) ? "Untick" : "Tick for the Trash") { onTick(node) }
-                }
-            }
-        }
+        return items
     }
 
     @ViewBuilder
@@ -221,5 +248,66 @@ struct SweepingBroom: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Reports where the pointer moves and clicks. The broom needs exact points,
+/// and SwiftUI's own tap and hover on overlapping bristles didn't deliver them.
+struct MouseArea: NSViewRepresentable {
+    struct MenuItem {
+        let title: String
+        let action: () -> Void
+    }
+
+    var onMove: (CGPoint) -> Void
+    var onClick: (CGPoint) -> Void
+    var menuItems: (CGPoint) -> [MenuItem]
+
+    func makeNSView(context: Context) -> TrackingView { TrackingView() }
+
+    func updateNSView(_ view: TrackingView, context: Context) { view.area = self }
+
+    final class TrackingView: NSView {
+        var area: MouseArea?
+        private var pressed = false
+
+        override var isFlipped: Bool { true } // same coordinates as SwiftUI
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInActiveApp, .inVisibleRect],
+                                           owner: self))
+        }
+
+        private func point(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
+
+        override func mouseMoved(with event: NSEvent) { area?.onMove(point(event)) }
+        override func mouseDown(with event: NSEvent) { pressed = true }
+
+        override func mouseUp(with event: NSEvent) {
+            defer { pressed = false }
+            let p = point(event)
+            if pressed, bounds.contains(p) { area?.onClick(p) }
+        }
+
+        override func menu(for event: NSEvent) -> NSMenu? {
+            let items = area?.menuItems(point(event)) ?? []
+            guard !items.isEmpty else { return nil }
+            let menu = NSMenu()
+            for item in items {
+                let entry = NSMenuItem(title: item.title, action: #selector(choose(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = item.action
+                menu.addItem(entry)
+            }
+            return menu
+        }
+
+        @objc private func choose(_ sender: NSMenuItem) {
+            (sender.representedObject as? () -> Void)?()
+        }
     }
 }
