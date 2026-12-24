@@ -19,6 +19,12 @@ struct InstalledApp: Identifiable, Hashable, Codable {
     let keepsDataPrivate: Bool
     /// nil means nothing was recorded, not that the app was never used.
     let lastUsed: Date?
+    /// When the app last changed its own data, logs or settings. Older than macOS's
+    /// record of use, which system updates can wipe.
+    let lastActive: Date?
+    /// True when `lastActive` could be too early: some data was unreachable, or only
+    /// the settings file was found, which many apps rarely change.
+    let activityIsMinimum: Bool
 
     var id: String { path }
     var url: URL { URL(fileURLWithPath: path, isDirectory: true) }
@@ -33,25 +39,37 @@ struct AppReport: Codable {
     var measuredAt: Date
 }
 
-/// When an app was last used, in words that don't claim more than macOS knows.
-enum AppUsage: Equatable {
-    case openNow
-    case lastUsed(Date)
-    case hardlyUsed(since: Date)
-    case noneRecorded(since: Date?)
+/// When an app was last used, without claiming more than the evidence shows.
+struct AppUsage: Equatable {
+    enum Evidence: Equatable {
+        case openNow
+        /// macOS recorded this use, or Whiskling saw the app open.
+        case used(Date)
+        /// Estimated from when the app last changed its own files.
+        case active(Date, orLater: Bool)
+        case unknown
+    }
 
-    /// An app only counts as hardly used after this long without a recorded use.
+    let evidence: Evidence
+    let isHardlyUsed: Bool
+
+    /// An app only counts as hardly used after this long without use.
     static let idleDays = 90
 
+    static func cutoff(_ now: Date = Date()) -> Date {
+        Calendar.current.date(byAdding: .day, value: -idleDays, to: now) ?? now
+    }
+
     static func of(_ app: InstalledApp, isRunning: Bool, historyStart: Date?, now: Date = Date()) -> AppUsage {
-        if isRunning { return .openNow }
-        let cutoff = Calendar.current.date(byAdding: .day, value: -idleDays, to: now) ?? now
-        if let used = app.lastUsed {
-            return used < cutoff ? .hardlyUsed(since: used) : .lastUsed(used)
+        if isRunning { return AppUsage(evidence: .openNow, isHardlyUsed: false) }
+        let cutoff = cutoff(now)
+        if let used = app.lastUsed { return AppUsage(evidence: .used(used), isHardlyUsed: used < cutoff) }
+        if let active = app.lastActive {
+            // "Or later" means the app may well have been used since, so don't judge it.
+            return AppUsage(evidence: .active(active, orLater: app.activityIsMinimum),
+                            isHardlyUsed: active < cutoff && !app.activityIsMinimum)
         }
-        // With no recorded use, the history itself has to be long enough to mean something.
-        if let historyStart, historyStart < cutoff { return .hardlyUsed(since: historyStart) }
-        return .noneRecorded(since: historyStart)
+        return AppUsage(evidence: .unknown, isHardlyUsed: false)
     }
 }
 
@@ -74,6 +92,12 @@ enum AppInventory {
         "org.torproject.torbrowser": ["TorBrowser-Data"],
     ]
 
+    /// Where some apps leave signs of use, relative to the home folder. Not counted in sizes.
+    private static let extraActivity: [String: [String]] = [
+        "com.apple.dt.Xcode": ["Library/Developer/Xcode/UserData"],
+        "org.jkiss.dbeaver.core.product": ["Library/DBeaverData"],
+    ]
+
     /// Apps in /Applications and ~/Applications, including one level of subfolders.
     /// Links are skipped, which leaves out Safari: it's part of macOS.
     static func findApps() -> [URL] {
@@ -94,7 +118,7 @@ enum AppInventory {
         }
     }
 
-    static func measure(_ url: URL, usage: AppUsageStore.Saved) -> InstalledApp {
+    static func measure(_ url: URL, usage: AppUsageStore.Saved, massTouched: [ClosedRange<Date>] = []) -> InstalledApp {
         let info = Bundle(url: url)?.infoDictionary
         let bundleID = info?["CFBundleIdentifier"] as? String
         let fileName = url.deletingPathExtension().lastPathComponent
@@ -102,10 +126,24 @@ enum AppInventory {
 
         var supportSize: Int64 = 0
         var blocked = false
+        var newest: Date?
         for folder in supportFolders(names: [bundleID, fileName, bundleName], bundleID: bundleID) {
             let result = folderSize(folder)
             supportSize += result.size
             blocked = blocked || result.blocked
+            newest = later(newest, result.newest)
+        }
+        var signs = bundleID.flatMap { extraActivity[$0] } ?? []
+        for name in [bundleID, fileName].compactMap({ $0 }) where isPlainName(name) {
+            signs += ["Library/HTTPStorages/\(name)", "Library/WebKit/\(name)", "Library/Logs/\(name)"]
+        }
+        for path in signs {
+            let folder = Paths.inHome(path)
+            guard FileManager.default.fileExists(atPath: folder.path) else { continue }
+            newest = later(newest, folderSize(folder).newest)
+        }
+        let settings = bundleID.flatMap(settingsDate).flatMap { date in
+            massTouched.contains { $0.contains(date) } ? nil : date
         }
 
         let recorded = spotlightDate(url)
@@ -118,8 +156,35 @@ enum AppInventory {
             supportSize: supportSize,
             supportBlocked: blocked,
             keepsDataPrivate: isSandboxed(url),
-            lastUsed: [recorded, remembered].compactMap { $0 }.max()
+            lastUsed: [recorded, remembered].compactMap { $0 }.max(),
+            lastActive: later(newest, settings),
+            activityIsMinimum: blocked || newest == nil
         )
+    }
+
+    private static func later(_ a: Date?, _ b: Date?) -> Date? { [a, b].compactMap { $0 }.max() }
+
+    /// Names come from the app itself, so ignore any that would lead somewhere else.
+    private static func isPlainName(_ name: String) -> Bool {
+        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    private static func settingsDate(_ bundleID: String) -> Date? {
+        guard isPlainName(bundleID) else { return nil }
+        let file = Paths.home.appendingPathComponent("Library/Preferences/\(bundleID).plist")
+        return (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// Short spells when macOS changed many apps' settings at once, as it does after an
+    /// update. Those dates say nothing about use.
+    static func massTouchedSpells(among apps: [URL]) -> [ClosedRange<Date>] {
+        let dates = apps.compactMap { Bundle(url: $0)?.bundleIdentifier }.compactMap(settingsDate).sorted()
+        let spell: TimeInterval = 300, enough = 4
+        guard dates.count >= enough else { return [] }
+        return (0...(dates.count - enough)).compactMap { i in
+            let first = dates[i], last = dates[i + enough - 1]
+            return last.timeIntervalSince(first) <= spell ? first...last : nil
+        }
     }
 
     /// Reads the app's own signature, so it needs no access to the app's data.
@@ -137,8 +202,7 @@ enum AppInventory {
 
     /// Existing data folders for an app, without repeats.
     private static func supportFolders(names: [String?], bundleID: String?) -> [URL] {
-        // Names come from the app itself, so ignore any that would lead somewhere else.
-        var relative = names.compactMap { $0 }.filter { !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains("/") }
+        var relative = names.compactMap { $0 }.filter(isPlainName)
         relative += bundleID.flatMap { extraFolders[$0] } ?? []
 
         var seen = Set<String>()
@@ -163,29 +227,42 @@ enum AppInventory {
         return items.filter { $0.hasPrefix(prefix) }.map { parent.appendingPathComponent($0, isDirectory: true) }
     }
 
-    /// Space used on disk, and whether macOS refused access to any of it.
+    /// Space used on disk, whether macOS refused access to any of it, and the newest
+    /// file date, leaving out updaters, which run without the app being used.
     /// Files with several hard links are counted once, as Finder and `du` do.
-    static func folderSize(_ root: URL) -> (size: Int64, blocked: Bool) {
+    static func folderSize(_ root: URL) -> (size: Int64, blocked: Bool, newest: Date?) {
         let keys: Set<URLResourceKey> = [
             .isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
-            .linkCountKey, .fileResourceIdentifierKey,
+            .linkCountKey, .fileResourceIdentifierKey, .contentModificationDateKey,
         ]
         var blocked = false
         guard let enumerator = FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: Array(keys), options: [],
             errorHandler: { _, _ in blocked = true; return true }
-        ) else { return (0, true) }
+        ) else { return (0, true, nil) }
 
+        let now = Date()
+        var newest: Date?
         var total: Int64 = 0
         var linked = Set<AnyHashable>()
         for case let file as URL in enumerator {
             guard let v = try? file.resourceValues(forKeys: keys),
                   v.isDirectory != true, v.isSymbolicLink != true else { continue }
+            if let changed = v.contentModificationDate, changed <= now, changed > newest ?? .distantPast,
+               !isUpdaterFile(file, in: root) {
+                newest = changed
+            }
             if (v.linkCount ?? 1) > 1, let id = v.fileResourceIdentifier as? NSObject,
                !linked.insert(AnyHashable(id)).inserted { continue }
             total += Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
         }
-        return (total, blocked)
+        return (total, blocked, newest)
+    }
+
+    private static func isUpdaterFile(_ file: URL, in root: URL) -> Bool {
+        if file.lastPathComponent == ".DS_Store" { return true }
+        let inside = file.path.dropFirst(root.path.count).lowercased()
+        return ["shipit", "updat", "upgrade"].contains { inside.contains($0) }
     }
 
     // MARK: - Usage dates (Spotlight, the same source as Finder's "Last opened")

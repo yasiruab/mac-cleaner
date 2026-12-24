@@ -62,11 +62,12 @@ final class AppsModel: ObservableObject {
             var usage = await Task.detached { AppUsageStore.load() }.value
             for key in openKeys { usage.lastSeen[key] = now }
             let known = usage
+            let spells = await Task.detached { AppInventory.massTouchedSpells(among: urls) }.value
 
             var measured: [InstalledApp] = []
             await withTaskGroup(of: InstalledApp.self) { group in
                 for url in urls {
-                    group.addTask(priority: .userInitiated) { AppInventory.measure(url, usage: known) }
+                    group.addTask(priority: .userInitiated) { AppInventory.measure(url, usage: known, massTouched: spells) }
                 }
                 for await app in group {
                     measured.append(app)

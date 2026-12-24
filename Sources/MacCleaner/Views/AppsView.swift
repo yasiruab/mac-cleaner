@@ -62,7 +62,7 @@ struct AppsView: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help(item == .size ? "Biggest apps first" : "Apps with no recorded use first, then the longest ago")
+                .help(item == .size ? "Biggest apps first" : "Apps not used for longest first")
                 .accessibilityAddTraits(order == item ? .isSelected : [])
             }
         }
@@ -81,22 +81,17 @@ struct AppsView: View {
     }
 
     private var historyNote: String {
-        guard let start = model.historyStart else {
-            return "macOS has no record of when apps were used."
-        }
-        let hardlyUsed = model.apps.filter {
-            if case .hardlyUsed = model.usage(of: $0) { return true }
-            return false
-        }
+        let hardlyUsed = model.apps.filter { model.usage(of: $0).isHardlyUsed }
+        var parts: [String] = []
         if !hardlyUsed.isEmpty {
             let size = hardlyUsed.reduce(Int64(0)) { $0 + $1.totalSize }.formattedBytes
-            return "\(hardlyUsed.count) hardly used, taking \(size). That means no use on record for \(AppUsage.idleDays) days."
+            let count = hardlyUsed.count == 1 ? "1 app looks" : "\(hardlyUsed.count) apps look"
+            parts.append("\(count) hardly used (\(size)): no sign of use for \(AppUsage.idleDays) days.")
         }
-        let cutoff = Calendar.current.date(byAdding: .day, value: -AppUsage.idleDays, to: Date()) ?? Date()
-        if start > cutoff {
-            return "macOS only has app use on record since \(day(start)), so it's too early to say which apps are hardly used."
+        if let start = model.historyStart, start > AppUsage.cutoff() {
+            parts.append("macOS's own record starts on \(day(start)). \"Around\" dates are estimates from each app's files.")
         }
-        return "Every app has been used in the last \(AppUsage.idleDays) days."
+        return parts.joined(separator: "\n\n")
     }
 
     // MARK: - List
@@ -106,7 +101,8 @@ struct AppsView: View {
         case .size:
             return model.apps
         case .unused:
-            // Apps with nothing on record first, then the longest ago; bigger apps win ties.
+            // Longest ago first, bigger apps winning ties. Unknown ones come after the
+            // dated ones, and open ones last.
             return model.apps.sorted { a, b in
                 let x = lastUse(a), y = lastUse(b)
                 return x == y ? a.totalSize > b.totalSize : x < y
@@ -115,8 +111,11 @@ struct AppsView: View {
     }
 
     private func lastUse(_ app: InstalledApp) -> Date {
-        if model.usage(of: app) == .openNow { return .distantFuture }
-        return app.lastUsed ?? .distantPast
+        switch model.usage(of: app).evidence {
+        case .openNow: .distantFuture
+        case .used(let date), .active(let date, _): date
+        case .unknown: Date.distantFuture.addingTimeInterval(-1)
+        }
     }
 
     private func list(_ apps: [InstalledApp]) -> some View {
@@ -165,17 +164,22 @@ struct AppsView: View {
         }
     }
 
+    @ViewBuilder
     private func usageLabel(_ usage: AppUsage) -> some View {
-        switch usage {
+        if usage.isHardlyUsed {
+            Text("Hardly used").fontWeight(.bold).foregroundStyle(Theme.yellow)
+        }
+        switch usage.evidence {
         case .openNow:
-            return Text("Open now").foregroundStyle(Theme.mint)
-        case .lastUsed(let date):
-            return Text("Last used \(day(date))").foregroundStyle(Theme.soft)
-        case .hardlyUsed(let since):
-            return Text("Hardly used: nothing on record since \(day(since))").foregroundStyle(Theme.yellow)
-        case .noneRecorded(let since):
-            return Text(since.map { "No use recorded since \(day($0))" } ?? "No use recorded")
+            Text("Open now").foregroundStyle(Theme.mint)
+        case .used(let date):
+            Text("Last used \(day(date))").foregroundStyle(Theme.soft)
+        case .active(let date, let orLater):
+            Text(orLater ? "Last used \(day(date)) or later" : "Last used around \(day(date))")
                 .foregroundStyle(Theme.soft)
+                .help("Estimated from when the app last changed its own files")
+        case .unknown:
+            Text("Last use unknown").foregroundStyle(Theme.muted)
         }
     }
 
