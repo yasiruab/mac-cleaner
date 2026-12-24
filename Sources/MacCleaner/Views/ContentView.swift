@@ -4,6 +4,7 @@ import SwiftUI
 enum SidebarItem: String, CaseIterable, Identifiable {
     case spaceMap = "Space Map"
     case cleanup = "Cleanup"
+    case apps = "Apps"
     case largeFiles = "Large Files"
     case history = "History"
 
@@ -23,6 +24,7 @@ struct ContentView: View {
             switch navigator.selection {
             case .spaceMap: SpaceMapView()
             case .cleanup: CleanupView()
+            case .apps: AppsView()
             case .largeFiles: LargeFilesView()
             case .history: HistoryView()
             }

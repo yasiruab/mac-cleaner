@@ -13,6 +13,8 @@ final class AppsModel: ObservableObject {
     /// Paths of the installed apps that are open right now.
     @Published private(set) var running: Set<String> = []
 
+    /// Reading last time's results from disk, which decides whether to measure again.
+    private var loadingSaved: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
 
     init() {
@@ -23,7 +25,7 @@ final class AppsModel: ObservableObject {
                 Task { @MainActor in self?.updateRunning() }
             })
         }
-        Task {
+        loadingSaved = Task {
             let saved = await Task.detached(priority: .userInitiated) { ResultsStore.loadApps() }.value
             if let saved, self.apps.isEmpty, !self.isLoading { self.show(saved) }
         }
@@ -33,6 +35,15 @@ final class AppsModel: ObservableObject {
 
     func usage(of app: InstalledApp) -> AppUsage {
         AppUsage.of(app, isRunning: running.contains(app.path), historyStart: historyStart)
+    }
+
+    /// Measures again when the shown results are missing or over an hour old.
+    func refreshIfStale() {
+        Task {
+            await loadingSaved?.value
+            if let measuredAt, Date().timeIntervalSince(measuredAt) < 3600 { return }
+            refresh()
+        }
     }
 
     func refresh() {
