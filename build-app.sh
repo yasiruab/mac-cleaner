@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds a release copy of Mac Cleaner and wraps it in a .app bundle so macOS
-# can grant it Full Disk Access. Output: build/Mac Cleaner.app
+# Builds a release copy of Mac Cleaner and wraps it in a .app bundle
+# so it can be moved to /Applications. Output: build/Mac Cleaner.app
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -37,9 +37,34 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signature so macOS will run it and remember Full Disk Access.
-codesign --force --sign - "$APP"
+# Sign with a real certificate when one is available. macOS remembers Full
+# Disk Access by the app's signing identity, so a stable certificate keeps
+# the permission across rebuilds; an ad-hoc signature changes every build and
+# makes macOS forget it. Override with SIGN_IDENTITY="..." ./build-app.sh
+# The certificate is picked by its SHA-1 hash, not its name: two certificates
+# can share a name (an old revoked one and its replacement), and codesign
+# refuses an ambiguous name. Revoked or expired certificates are skipped.
+IDENTITY="${SIGN_IDENTITY:-}"
+IDENTITY_NAME="$IDENTITY"
+if [ -z "$IDENTITY" ]; then
+    LINE="$(security find-identity -v -p codesigning 2>/dev/null \
+        | grep -E '"(Apple Development|Developer ID Application|Mac Developer):' \
+        | grep -v 'CSSMERR_' | head -n 1 || true)"
+    if [ -n "$LINE" ]; then
+        IDENTITY="$(echo "$LINE" | awk '{print $2}')"
+        IDENTITY_NAME="$(echo "$LINE" | awk -F'"' '{print $2}') ($IDENTITY)"
+    fi
+fi
+
+if [ -n "$IDENTITY" ]; then
+    echo "Signing with: $IDENTITY_NAME"
+    codesign --force --timestamp=none --sign "$IDENTITY" "$APP"
+else
+    echo "No developer certificate found; signing ad hoc."
+    echo "(Only matters if you turn on Full Disk Access, which is optional.)"
+    codesign --force --sign - "$APP"
+fi
+codesign --verify --verbose=1 "$APP"
 
 echo "Done: $APP"
-echo "Move it to /Applications, open it, then grant Full Disk Access in"
-echo "System Settings › Privacy & Security › Full Disk Access."
+echo "Move it to /Applications and open it. Full Disk Access is optional."

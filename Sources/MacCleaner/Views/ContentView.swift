@@ -32,7 +32,6 @@ struct ContentView: View {
                 .background(.regularMaterial)
             Divider()
             VStack(spacing: 0) {
-                FullDiskAccessBanner()
                 Group {
                     switch selection {
                     case .spaceMap: SpaceMapView()
@@ -86,35 +85,6 @@ struct SidebarRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-struct FullDiskAccessBanner: View {
-    @State private var granted = FullDiskAccess.isGranted
-
-    var body: some View {
-        if !granted {
-            HStack(spacing: 12) {
-                Image(systemName: "lock.shield")
-                    .font(.title2)
-                    .foregroundStyle(.orange)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Full Disk Access is off").font(.headline)
-                    Text("Some folders (Mail, Safari, other apps' data, the Trash) can't be measured. Turn on Mac Cleaner in System Settings › Privacy & Security › Full Disk Access, then reopen the app.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button("Open Settings") { FullDiskAccess.openSettings() }
-                Button("Check Again") { granted = FullDiskAccess.isGranted }
-            }
-            .padding(12)
-            .background(.orange.opacity(0.12))
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                granted = FullDiskAccess.isGranted
-            }
-        }
     }
 }
 
