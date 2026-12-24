@@ -3,6 +3,7 @@ import SwiftUI
 
 enum SidebarItem: String, CaseIterable, Identifiable {
     case spaceMap = "Space Map"
+    case growing = "Growing"
     case cleanup = "Cleanup"
     case apps = "Apps"
     case largeFiles = "Large Files"
@@ -14,15 +15,20 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 @MainActor
 final class Navigator: ObservableObject {
     @Published var selection: SidebarItem = .spaceMap
+    /// Folders the Space Map should open when it next appears, outermost first.
+    var openOnSpaceMap: [FileNode] = []
 }
 
 struct ContentView: View {
     @StateObject private var navigator = Navigator()
+    @EnvironmentObject private var scan: ScanModel
+    @EnvironmentObject private var growth: GrowthModel
 
     var body: some View {
         Group {
             switch navigator.selection {
             case .spaceMap: SpaceMapView()
+            case .growing: GrowingView()
             case .cleanup: CleanupView()
             case .apps: AppsView()
             case .largeFiles: LargeFilesView()
@@ -30,6 +36,9 @@ struct ContentView: View {
             }
         }
         .environmentObject(navigator)
+        .onChange(of: scan.scannedAt, initial: true) { _, scannedAt in
+            if let root = scan.root, let scannedAt { growth.show(root: root, scannedAt: scannedAt) }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.ground)
         .foregroundStyle(Theme.cream)
@@ -57,6 +66,8 @@ struct SweepScreen<Side: View, Content: View>: View {
                     .padding(.bottom, 18)
                 side
                 Spacer(minLength: 12)
+                // The Space Map shows this with the free space itself.
+                if navigator.selection != .spaceMap { LowSpaceNote().padding(.bottom, 16) }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(SidebarItem.allCases) { item in
                         navButton(item)

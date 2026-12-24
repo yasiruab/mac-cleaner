@@ -2,11 +2,23 @@ import AppKit
 import SwiftUI
 
 @main
+enum Launcher {
+    static func main() {
+        // Started by macOS in the background for the hourly free space check.
+        if CommandLine.arguments.contains(SpaceWatch.argument) {
+            SpaceWatch.check()
+        } else {
+            MacCleanerApp.main()
+        }
+    }
+}
+
 struct MacCleanerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var scan = ScanModel()
     @StateObject private var cleanup = CleanupModel()
     @StateObject private var apps = AppsModel()
+    @StateObject private var growth = GrowthModel()
     @StateObject private var log = LogStore()
 
     var body: some Scene {
@@ -15,6 +27,7 @@ struct MacCleanerApp: App {
                 .environmentObject(scan)
                 .environmentObject(cleanup)
                 .environmentObject(apps)
+                .environmentObject(growth)
                 .environmentObject(log)
                 .frame(minWidth: 960, minHeight: 620)
         }

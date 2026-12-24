@@ -145,7 +145,9 @@ enum DiskScanner {
         }
 
         if node.size < minNodeSize {
-            node.children = []
+            // Keep the way to folders macOS wouldn't let us read, so a later scan that
+            // can read them isn't mistaken for growth.
+            node.children = node.children.filter { $0.isUnreadable || !$0.children.isEmpty }
         } else {
             if smallCount > 0 {
                 let bucket = FileNode(

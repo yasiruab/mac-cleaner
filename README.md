@@ -9,6 +9,13 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   folders and files by size, drawn as the bristles of a broom. Click to drill in.
   A home scan also counts your apps, with Apps and App data (the files they keep in
   `~/Library`) as separate items. Also shows how much of the disk is free.
+- **Growing**: compares the last scan with an earlier one of the same folder and lists
+  what got bigger or smaller. A small summary of each scan is kept in
+  `~/Library/Application Support/MacCleaner/scans`: all of them for a week, then one a
+  day for 90 days.
+- **Low space warning**: when less than a tenth of the disk is free (50 GB at most),
+  every screen says so. Tick *Warn me when space runs low* on the Growing screen to also
+  get a notification when Whiskling is closed. It's off until you turn it on.
 - **Cleanup**: measures the usual space hogs and lets you tick what to remove:
   - App caches (`~/Library/Caches`) and logs (`~/Library/Logs`)
   - Xcode: DerivedData, old Archives, device support files, simulator caches
