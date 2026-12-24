@@ -31,7 +31,7 @@ final class AppsModel: ObservableObject {
         }
     }
 
-    var totalSize: Int64 { apps.reduce(0) { $0 + $1.size } }
+    var totalSize: Int64 { apps.reduce(0) { $0 + $1.totalSize } }
 
     func usage(of app: InstalledApp) -> AppUsage {
         AppUsage.of(app, isRunning: running.contains(app.path), historyStart: historyStart)
@@ -90,7 +90,7 @@ final class AppsModel: ObservableObject {
     }
 
     private func show(_ report: AppReport) {
-        apps = report.apps.sorted { $0.size > $1.size }
+        apps = report.apps.sorted { $0.totalSize > $1.totalSize }
         historyStart = report.historyStart
         measuredAt = report.measuredAt
     }

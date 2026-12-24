@@ -30,7 +30,7 @@ struct AppsView: View {
     @ViewBuilder
     private var side: some View {
         Headline(bytes: model.totalSize,
-                 caption: "in \(model.apps.count) app\(model.apps.count == 1 ? "" : "s"), not counting the ones built into macOS.")
+                 caption: "in \(model.apps.count) app\(model.apps.count == 1 ? "" : "s") and the data they keep, not counting the ones built into macOS.")
         Button("Measure again") { model.refresh() }
             .buttonStyle(PillButtonStyle())
             .disabled(model.isLoading)
@@ -73,7 +73,7 @@ struct AppsView: View {
             return false
         }
         if !hardlyUsed.isEmpty {
-            let size = hardlyUsed.reduce(Int64(0)) { $0 + $1.size }.formattedBytes
+            let size = hardlyUsed.reduce(Int64(0)) { $0 + $1.totalSize }.formattedBytes
             return "\(hardlyUsed.count) hardly used, taking \(size). That means no use on record for \(AppUsage.idleDays) days."
         }
         let cutoff = Calendar.current.date(byAdding: .day, value: -AppUsage.idleDays, to: Date()) ?? Date()
@@ -93,7 +93,7 @@ struct AppsView: View {
             // Apps with nothing on record first, then the longest ago; bigger apps win ties.
             return model.apps.sorted { a, b in
                 let x = lastUse(a), y = lastUse(b)
-                return x == y ? a.size > b.size : x < y
+                return x == y ? a.totalSize > b.totalSize : x < y
             }
         }
     }
@@ -104,11 +104,11 @@ struct AppsView: View {
     }
 
     private func list(_ apps: [InstalledApp]) -> some View {
-        let biggest = Double(max(apps.map(\.size).max() ?? 1, 1))
+        let biggest = Double(max(apps.map(\.totalSize).max() ?? 1, 1))
         return ScrollView {
             LazyVStack(spacing: 6) {
                 ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
-                    row(app, share: Double(app.size) / biggest, color: Theme.bristles[index % Theme.bristles.count])
+                    row(app, share: Double(app.totalSize) / biggest, color: Theme.bristles[index % Theme.bristles.count])
                 }
             }
             .padding(.top, 44)
@@ -135,7 +135,7 @@ struct AppsView: View {
                 SizeBar(fraction: share, color: color)
             }
             .lineLimit(1)
-            Text(app.size.formattedBytes)
+            Text(app.totalSize.formattedBytes)
                 .font(.system(size: 15, weight: .bold))
                 .monospacedDigit()
                 .frame(width: 92, alignment: .trailing)
@@ -163,14 +163,14 @@ struct AppsView: View {
         }
     }
 
-    /// Data the app keeps outside itself, which isn't part of the size on the right.
+    /// How the size on the right splits between the app and the data it keeps elsewhere.
     private func supportText(_ app: InstalledApp) -> String? {
         if app.supportBlocked {
             return app.supportSize >= 1_000_000
-                ? "plus at least \(app.supportSize.formattedBytes) of data (some is unreachable)"
-                : "its data is unreachable due to disk access restrictions"
+                ? "\(app.size.formattedBytes) app + at least \(app.supportSize.formattedBytes) data (some is unreachable)"
+                : "Not counting its data, which is unreachable due to disk access restrictions"
         }
-        return app.supportSize >= 1_000_000 ? "plus \(app.supportSize.formattedBytes) of data" : nil
+        return app.supportSize >= 1_000_000 ? "\(app.size.formattedBytes) app + \(app.supportSize.formattedBytes) data" : nil
     }
 
     private func day(_ date: Date) -> String {

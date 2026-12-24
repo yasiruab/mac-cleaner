@@ -58,10 +58,13 @@ enum AppUsage: Equatable {
 /// and that permission is forgotten every time the app quits.
 enum AppInventory {
     /// Apps that keep their data under a folder that isn't their name or bundle identifier.
-    /// Relative to both ~/Library/Application Support and ~/Library/Caches.
+    /// Relative to both ~/Library/Application Support and ~/Library/Caches. A trailing
+    /// "*" matches any ending, for apps that put their version in the folder's name.
     private static let extraFolders: [String: [String]] = [
         "com.google.Chrome": ["Google/Chrome"],
         "com.microsoft.VSCode": ["Code"],
+        "com.google.android.studio": ["Google/AndroidStudio*"],
+        "com.electron.realtimeboard": ["RealtimeBoard"],
         "com.brave.Browser": ["BraveSoftware/Brave-Browser"],
         "com.openai.codex": ["Codex"],
         "org.torproject.torbrowser": ["TorBrowser-Data"],
@@ -123,8 +126,7 @@ enum AppInventory {
         var seen = Set<String>()
         var folders: [URL] = []
         for base in ["Library/Application Support", "Library/Caches"] {
-            for name in relative {
-                let url = Paths.inHome(base).appendingPathComponent(name, isDirectory: true)
+            for url in relative.flatMap({ matches($0, in: Paths.inHome(base)) }) {
                 // The disk usually ignores upper and lower case, so "Code" and "code" are one folder.
                 guard seen.insert(url.path.lowercased()).inserted,
                       FileManager.default.fileExists(atPath: url.path) else { continue }
@@ -132,6 +134,15 @@ enum AppInventory {
             }
         }
         return folders
+    }
+
+    private static func matches(_ name: String, in base: URL) -> [URL] {
+        let url = base.appendingPathComponent(name, isDirectory: true)
+        guard name.hasSuffix("*") else { return [url] }
+        let parent = url.deletingLastPathComponent()
+        let prefix = url.lastPathComponent.dropLast()
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []
+        return items.filter { $0.hasPrefix(prefix) }.map { parent.appendingPathComponent($0, isDirectory: true) }
     }
 
     /// Space used on disk, and whether macOS refused access to any of it.
