@@ -33,7 +33,7 @@ struct ScanResult {
 /// entry per folder, and folders smaller than `minNodeSize` drop their children.
 enum DiskScanner {
     static let minNodeSize: Int64 = 1_000_000            // 1 MB
-    static let largeFileFloor: Int64 = 50_000_000         // collect files >= 50 MB for the Large Files tab
+    static let largeFileFloor: Int64 = 50_000_000         // collect files >= 50 MB for the Files screen
 
     private static let keys: [URLResourceKey] = [
         .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey,
@@ -67,7 +67,7 @@ enum DiskScanner {
     /// The apps are outside the home folder, and their data is deep inside ~/Library, so
     /// otherwise neither is easy to see.
     private static func separateApps(in home: FileNode, counter: ScanCounter) {
-        // Files inside apps can't be removed one by one, so keep them out of Large Files.
+        // Files inside apps can't be removed one by one, so keep them out of Files.
         var ignored: [LargeFile] = []
         let apps = scanDirectory(URL(fileURLWithPath: "/Applications", isDirectory: true),
                                  rootVolume: nil, counter: counter, large: &ignored)
