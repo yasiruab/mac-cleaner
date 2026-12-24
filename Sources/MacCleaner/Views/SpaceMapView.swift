@@ -166,7 +166,7 @@ struct SpaceMapView: View {
         let items = node.children.filter { $0.size > 0 }
         let total = max(items.reduce(Int64(0)) { $0 + $1.size }, 1)
         // Slivers are unreadable as bristles, so they go into "Everything else".
-        let shown = items.prefix(Theme.bristles.count).filter { Double($0.size) / Double(total) >= 0.02 }
+        let shown = items.prefix(Theme.bristles.count).filter { Double($0.size) / Double(total) >= 0.03 }
         var result = shown.enumerated().map { index, child in
             BroomSlice(id: child.id.uuidString, node: child, name: FriendlyNames.title(for: child),
                        size: child.size, color: Theme.bristles[index])
