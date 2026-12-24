@@ -6,7 +6,9 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
 ## What it does
 
 - **Space Map**: scans your home folder, any folder, or the whole disk and shows
-  folders and files by size, with a donut chart. Double-click to drill in.
+  folders and files by size, drawn as the bristles of a broom. Click to drill in.
+  A home scan also counts your apps, with Apps and App data (the files they keep in
+  `~/Library`) as separate items.
 - **Cleanup**: measures the usual space hogs and lets you tick what to remove:
   - App caches (`~/Library/Caches`) and logs (`~/Library/Logs`)
   - Xcode: DerivedData, old Archives, device support files, simulator caches

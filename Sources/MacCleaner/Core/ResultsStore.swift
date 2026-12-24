@@ -33,6 +33,8 @@ enum ResultsStore {
     /// Compact copy of a FileNode. Children's URLs are rebuilt from the
     /// parent's URL and `name`, so paths aren't stored over and over.
     struct SavedNode: Codable {
+        /// Only set when the item isn't inside its parent on disk, like Apps in a home scan.
+        var path: String?
         var name: String
         var isDirectory: Bool
         var isSynthetic: Bool
@@ -60,7 +62,7 @@ enum ResultsStore {
         SavedScan(
             rootPath: root.url.path,
             scannedAt: scannedAt,
-            root: save(root),
+            root: save(root, under: nil),
             largeFiles: largeFiles.map { SavedLargeFile(path: $0.url.path, size: $0.size, modified: $0.modified) }
         )
     }
@@ -77,14 +79,16 @@ enum ResultsStore {
         return (root, large, saved.scannedAt)
     }
 
-    private static func save(_ node: FileNode) -> SavedNode {
-        SavedNode(
+    private static func save(_ node: FileNode, under parent: URL?) -> SavedNode {
+        let isElsewhere = !node.isSynthetic && parent != nil && node.url.deletingLastPathComponent().path != parent?.path
+        return SavedNode(
+            path: isElsewhere ? node.url.path : nil,
             name: node.name,
             isDirectory: node.isDirectory,
             isSynthetic: node.isSynthetic,
             size: node.size,
             isUnreadable: node.isUnreadable,
-            children: node.children.map(save)
+            children: node.children.map { save($0, under: node.url) }
         )
     }
 
@@ -96,7 +100,8 @@ enum ResultsStore {
         node.children = saved.children.map { child in
             let childURL = child.isSynthetic
                 ? url
-                : url.appendingPathComponent(child.name, isDirectory: child.isDirectory)
+                : child.path.map { URL(fileURLWithPath: $0, isDirectory: child.isDirectory) }
+                ?? url.appendingPathComponent(child.name, isDirectory: child.isDirectory)
             return restore(child, url: childURL, parent: node)
         }
         return node

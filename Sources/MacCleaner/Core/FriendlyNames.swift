@@ -5,6 +5,7 @@ import Foundation
 enum FriendlyNames {
     private static let titles: [String: String] = [
         ".Trash": "Trash",
+        "Application Support": "App data",
         "Mobile Documents": "iCloud Drive",
         "CloudStorage": "Cloud storage (Dropbox, Google Drive…)",
     ]
@@ -28,7 +29,7 @@ enum FriendlyNames {
         "CoreSimulator": "iPhone and iPad simulators",
         "Containers": "Data for App Store apps",
         "Group Containers": "Data shared between apps",
-        "Application Support": "Data apps keep for themselves",
+        "Application Support": "Files your apps keep, such as chats and downloads. The apps are counted separately.",
         "Mobile Documents": "Files stored in iCloud Drive",
         "Messages": "Messages history and attachments",
         "Mail": "Mail messages and attachments",
@@ -55,11 +56,16 @@ enum FriendlyNames {
 
     static func title(for node: FileNode) -> String {
         if node.isSynthetic { return node.name }
+        if node.url.path == "/Applications" { return "Apps" }
         return titles[node.name] ?? node.name
     }
 
     static func detail(for node: FileNode) -> String? {
         if node.isSynthetic { return "Lots of small files added together" }
+        if node.url.path == "/Applications" { return "The apps themselves. The files they keep are in App data." }
+        if node.name == "Library", node.parent?.children.contains(where: { $0.name == "Application Support" }) == true {
+            return "Caches, developer files and settings. App data is counted separately."
+        }
         if let known = details[node.name] { return known }
         if node.url.pathExtension == "app" { return "App" }
         if !node.isDirectory { return node.name.hasPrefix(".") ? "Hidden file" : "File" }
