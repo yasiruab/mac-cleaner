@@ -16,7 +16,7 @@ struct MacCleanerApp: App {
                 .environmentObject(log)
                 .frame(minWidth: 960, minHeight: 620)
         }
-        .windowToolbarStyle(.unified)
+        .windowStyle(.hiddenTitleBar)
     }
 }
 

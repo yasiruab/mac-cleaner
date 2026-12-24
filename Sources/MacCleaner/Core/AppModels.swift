@@ -11,6 +11,9 @@ final class ScanModel: ObservableObject {
     @Published private(set) var filesScanned = 0
     @Published private(set) var bytesScanned: Int64 = 0
     @Published private(set) var currentPath = ""
+    /// True when a scan has made no progress for a few seconds. Usually macOS is
+    /// waiting for an answer to a "would like to access" question.
+    @Published private(set) var isStalled = false
     @Published private(set) var scannedAt: Date?
     /// Bumped whenever the tree changes in place, so views redraw.
     @Published private(set) var revision = 0
@@ -55,8 +58,15 @@ final class ScanModel: ObservableObject {
 
         task = Task { [weak self] in
             let poller = Task { @MainActor [weak self] in
+                var lastFiles = -1
+                var lastChange = Date()
                 while !Task.isCancelled {
                     let s = counter.snapshot
+                    if s.files != lastFiles || s.path != self?.currentPath {
+                        lastFiles = s.files
+                        lastChange = Date()
+                    }
+                    self?.isStalled = Date().timeIntervalSince(lastChange) > 5
                     self?.filesScanned = s.files
                     self?.bytesScanned = s.bytes
                     self?.currentPath = s.path
@@ -70,20 +80,12 @@ final class ScanModel: ObservableObject {
             }
             poller.cancel()
             guard let self else { return }
-            if Task.isCancelled {
-                // Stopped part-way: go back to the last complete results.
-                if let previous = self.previous {
-                    self.root = previous.root
-                    self.largeFiles = previous.largeFiles
-                    self.scannedAt = previous.scannedAt
-                }
-                self.previous = nil
-                return
-            }
+            if Task.isCancelled { return } // cancel() already put the old results back
             let now = Date()
             self.root = result.root
             self.largeFiles = result.largeFiles
             self.isScanning = false
+            self.isStalled = false
             self.scannedAt = now
             self.previous = nil
             self.persist()
@@ -93,7 +95,16 @@ final class ScanModel: ObservableObject {
     func cancel() {
         task?.cancel()
         task = nil
+        // Stopped part-way: go back to the last complete results. Done here, not
+        // when the scan ends, because it can be stuck waiting on macOS.
+        if isScanning, let previous {
+            root = previous.root
+            largeFiles = previous.largeFiles
+            scannedAt = previous.scannedAt
+        }
+        previous = nil
         isScanning = false
+        isStalled = false
     }
 
     /// Saves the shown results so they appear again next launch.
