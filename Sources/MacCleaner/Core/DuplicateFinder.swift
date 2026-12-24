@@ -13,6 +13,8 @@ struct FileCopy: Codable, Hashable, Identifiable, Sendable {
     let unshared: Int64
     /// Copies with the same value share their space on disk.
     let storage: String
+    /// How many files share that space, counting any that aren't in the list.
+    let sharers: Int
     /// Seconds since 1970, kept as numbers so they compare exactly after being saved.
     let modified: Double
     let created: Double
@@ -45,7 +47,8 @@ struct CopyGroup: Codable, Identifiable, Sendable {
         for sharing in Dictionary(grouping: copies, by: \.storage).values {
             let removed = sharing.filter { paths.contains($0.path) }
             for copy in removed { result[copy.path] = 0 }
-            guard let last = removed.last, removed.count == sharing.count else { continue }
+            guard let last = removed.last, removed.count == sharing.count,
+                  sharing.allSatisfy({ $0.sharers <= sharing.count }) else { continue }
             result[last.path] = sharing.count == 1 ? min(last.unshared, last.allocated) : last.allocated
         }
         return result
@@ -90,6 +93,7 @@ struct FileFacts {
     let created: Double
     let device: Int32
     let inode: UInt64
+    let links: Int
     let isInCloudOnly: Bool
 
     init?(path: String) {
@@ -101,6 +105,7 @@ struct FileFacts {
         created = Double(info.st_birthtimespec.tv_sec) + Double(info.st_birthtimespec.tv_nsec) / 1e9
         device = info.st_dev
         inode = info.st_ino
+        links = Int(info.st_nlink)
         isInCloudOnly = info.st_flags & 0x4000_0000 != 0 // SF_DATALESS
     }
 }
@@ -151,13 +156,13 @@ enum DuplicateFinder {
             _ = setiopolicy(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, cloud)
         }
 
-        // Only files of the same length can be copies. Hard links are one file with two names.
-        var inodes = Set<String>()
+        // Only files of the same length can be copies. Files with several names (hard links) are
+        // left out: tools make those on purpose, and removing one name frees nothing.
         var bySize: [Int64: [(path: String, facts: FileFacts)]] = [:]
         for path in paths {
             if Task.isCancelled { return [] }
             guard let facts = FileFacts(path: path), facts.length >= minSize, !facts.isInCloudOnly,
-                  inodes.insert("\(facts.device)-\(facts.inode)").inserted else { continue }
+                  facts.links == 1 else { continue }
             bySize[facts.length, default: []].append((path, facts))
         }
 
@@ -247,23 +252,26 @@ enum DuplicateFinder {
             path: path, length: facts.length, allocated: facts.allocated,
             unshared: sharing?.unshared ?? facts.allocated,
             storage: sharing.map { "\(facts.device)-clone-\($0.id)" } ?? "\(facts.device)-file-\(facts.inode)",
+            sharers: sharing?.sharers ?? 1,
             modified: facts.modified, created: facts.created
         )
     }
 
     /// Files with the same clone id share all their space. nil on disks without clones.
-    private static func cloneInfo(_ path: String) -> (unshared: Int64, id: UInt64)? {
+    private static func cloneInfo(_ path: String) -> (unshared: Int64, id: UInt64, sharers: Int)? {
         var wanted = attrlist()
         wanted.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
         wanted.forkattr = attrgroup_t(ATTR_CMNEXT_PRIVATESIZE) | attrgroup_t(ATTR_CMNEXT_CLONEID)
-        // The answer is its own length (4 bytes), then the two 8-byte values.
+            | attrgroup_t(ATTR_CMNEXT_CLONE_REFCNT)
+        // The answer is its own length (4 bytes), then two 8-byte values and one of 4 bytes.
         var answer = [UInt8](repeating: 0, count: 32)
         let options = UInt32(FSOPT_ATTR_CMN_EXTENDED) | UInt32(FSOPT_NOFOLLOW)
         guard getattrlist(path, &wanted, &answer, answer.count, options) == 0 else { return nil }
         return answer.withUnsafeBytes { bytes in
-            guard bytes.loadUnaligned(as: UInt32.self) >= 20 else { return nil }
+            guard bytes.loadUnaligned(as: UInt32.self) >= 24 else { return nil }
             let id = bytes.loadUnaligned(fromByteOffset: 12, as: UInt64.self)
-            return id == 0 ? nil : (bytes.loadUnaligned(fromByteOffset: 4, as: Int64.self), id)
+            let sharers = Int(bytes.loadUnaligned(fromByteOffset: 20, as: UInt32.self))
+            return id == 0 ? nil : (bytes.loadUnaligned(fromByteOffset: 4, as: Int64.self), id, sharers)
         }
     }
 }

@@ -342,7 +342,7 @@ struct FilesView: View {
         let isTicked = tickedCopies.contains(copy.path)
         let protection = SafetyGuard.protectionReason(for: copy.url)
         let isLast = !isTicked && group.copies.allSatisfy { $0 == copy || tickedCopies.contains($0.path) }
-        let sharesSpace = group.copies.contains { $0 != copy && $0.storage == copy.storage }
+        let sharesSpace = copy.sharers > 1
         return HStack(spacing: 14) {
             RowTick(isOn: Binding(
                 get: { tickedCopies.contains(copy.path) },
@@ -361,7 +361,7 @@ struct FilesView: View {
                         Text("Stays").foregroundStyle(Theme.mint).layoutPriority(1)
                     }
                     if sharesSpace {
-                        Text("Shares its space with another copy")
+                        Text("Shares its space")
                             .foregroundStyle(Theme.soft)
                             .layoutPriority(1)
                             .help("macOS stores these copies once, so removing just one frees nothing")
