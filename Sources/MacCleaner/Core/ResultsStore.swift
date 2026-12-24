@@ -12,8 +12,10 @@ enum ResultsStore {
 
     static var scanURL: URL { directory.appendingPathComponent("last-scan.plist") }
     static var cleanupURL: URL { directory.appendingPathComponent("last-cleanup.plist") }
+    static var appsURL: URL { directory.appendingPathComponent("last-apps.plist") }
+    static var appUsageURL: URL { directory.appendingPathComponent("app-usage.plist") }
 
-    private static func write<T: Encodable>(_ value: T, to url: URL) {
+    static func write<T: Encodable>(_ value: T, to url: URL) {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         if let data = try? encoder.encode(value) {
@@ -21,7 +23,7 @@ enum ResultsStore {
         }
     }
 
-    private static func read<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
+    static func read<T: Decodable>(_ type: T.Type, from url: URL) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? PropertyListDecoder().decode(type, from: data)
     }
@@ -98,6 +100,17 @@ enum ResultsStore {
             return restore(child, url: childURL, parent: node)
         }
         return node
+    }
+
+    // MARK: - Apps
+
+    static func saveApps(_ report: AppReport) { write(report, to: appsURL) }
+
+    static func loadApps() -> AppReport? {
+        guard var report = read(AppReport.self, from: appsURL), report.version == 1 else { return nil }
+        // Skip any app that has since been removed.
+        report.apps.removeAll { !FileManager.default.fileExists(atPath: $0.path) }
+        return report
     }
 
     // MARK: - Cleanup

@@ -13,6 +13,10 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   - Developer caches: npm, Homebrew, pip, CocoaPods, Yarn, pnpm, Gradle, Cargo, Go
   - Downloads: installers/archives (.dmg, .pkg, .zip, …) and items older than N days
   - Shows how big your Trash is
+- **Apps**: installed apps by size, counting the data each keeps in Application Support
+  and Caches, with when it was last used. Only shows, removes nothing. macOS updates can
+  wipe the system's own record of use, so older dates are estimated from when an app last
+  changed its files. Hardly used means no sign of use for 90 days.
 - **Large Files**: the biggest files from the last scan, filterable by size.
 - **History**: a log of everything the app moved to the Trash.
 
