@@ -57,6 +57,7 @@ enum FriendlyNames {
     static func title(for node: FileNode) -> String {
         if node.isSynthetic { return node.name }
         if node.url.path == "/Applications" { return "Apps" }
+        if node.url.pathExtension == "app" { return node.url.deletingPathExtension().lastPathComponent }
         return titles[node.name] ?? node.name
     }
 

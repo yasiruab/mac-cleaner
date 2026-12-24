@@ -91,6 +91,9 @@ struct SpaceMapView: View {
         } else {
             scanMenu
         }
+        FreeSpaceView()
+            .id(scan.scannedAt) // read again after a scan
+            .padding(.top, 24)
     }
 
     private var scanMenu: some View {
