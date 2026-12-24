@@ -4,6 +4,7 @@ import SwiftUI
 struct ReviewBatch: Identifiable {
     let id = UUID()
     let items: [CleanupItem]
+    var note: String?
 }
 
 /// Shows exactly what will move to the Trash and only acts after confirmation.
@@ -15,11 +16,20 @@ struct ReviewSheet: View {
     @EnvironmentObject private var log: LogStore
     @Environment(\.dismiss) private var dismiss
     @State private var isWorking = false
+    @State private var includesAppData = true
     @State private var results: [TrashLogEntry]?
     /// url.path -> canonical path, captured before moving (a trashed path no longer resolves).
     @State private var canonicalPaths: [String: String] = [:]
 
-    private var allowed: [CleanupItem] { batch.items.filter { !$0.isProtected } }
+    private var allowed: [CleanupItem] {
+        batch.items.filter { !$0.isProtected && (includesAppData || !isAppData($0)) }
+    }
+    private var appData: [CleanupItem] { batch.items.filter { !$0.isProtected && isAppData($0) } }
+
+    private func isAppData(_ item: CleanupItem) -> Bool {
+        if case .appData = item.purpose { return true }
+        return false
+    }
     private var skipped: [CleanupItem] { batch.items.filter { $0.isProtected } }
     private var total: Int64 { allowed.reduce(0) { $0 + $1.size } }
 
@@ -32,6 +42,17 @@ struct ReviewSheet: View {
                     .font(Theme.display(21))
                 Text("This frees about **\(total.formattedBytes)** once you empty the Trash. Until then you can put anything back from the Trash in Finder.")
                     .foregroundStyle(Theme.soft)
+
+                if !appData.isEmpty {
+                    Toggle(isOn: $includesAppData) {
+                        Text("Also remove the data these apps keep, \(appData.reduce(Int64(0)) { $0 + $1.size }.formattedBytes). It can include sign-ins, history and saved work.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .disabled(isWorking)
+                }
+                if let note = batch.note {
+                    Text(note).font(.caption).foregroundStyle(Theme.muted)
+                }
 
                 List {
                     ForEach(allowed) { item in
@@ -47,7 +68,7 @@ struct ReviewSheet: View {
                 }
                 .scrollContentBackground(.hidden)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.raised))
-                .frame(minHeight: 260)
+                .frame(minHeight: 200)
 
                 HStack {
                     Spacer()
@@ -134,7 +155,7 @@ struct ReviewSheet: View {
 
     private func moveToTrash() {
         isWorking = true
-        let work = allowed.map { (url: $0.url, size: $0.size) }
+        let work = allowed
         canonicalPaths = Dictionary(allowed.map { ($0.url.path, $0.url.canonicalPath) }, uniquingKeysWith: { a, _ in a })
         Task {
             let entries = await Task.detached(priority: .userInitiated) {

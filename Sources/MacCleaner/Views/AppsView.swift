@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Installed apps by size, with when each was last used. Only shows; removes nothing.
+/// Installed apps by size, with when each was last used. Ticked apps can be moved to the Trash.
 struct AppsView: View {
     enum Order: String, CaseIterable {
         case size = "Biggest"
@@ -9,7 +9,19 @@ struct AppsView: View {
     }
 
     @EnvironmentObject private var model: AppsModel
+    @EnvironmentObject private var scan: ScanModel
+    @EnvironmentObject private var cleanup: CleanupModel
+    @EnvironmentObject private var log: LogStore
     @State private var order: Order = .size
+    @State private var ticked: Set<InstalledApp.ID> = []
+    @State private var review: ReviewBatch?
+    @State private var isPreparing = false
+
+    private var chosen: [InstalledApp] { model.apps.filter { ticked.contains($0.id) && blockedReason($0) == nil } }
+
+    private func blockedReason(_ app: InstalledApp) -> String? {
+        SafetyGuard.protectionReason(for: app.url, as: .app)
+    }
 
     var body: some View {
         SweepScreen {
@@ -23,18 +35,48 @@ struct AppsView: View {
             }
         }
         .onAppear { model.refreshIfStale() }
+        .sheet(item: $review) { batch in
+            ReviewSheet(batch: batch) { moved in
+                scan.removeItems(atPaths: moved)
+                cleanup.removeItems(atPaths: moved)
+                model.removeItems(atPaths: moved)
+                ticked = []
+            }
+            .environmentObject(log)
+        }
+    }
+
+    private func prepareReview(_ apps: [InstalledApp]) {
+        isPreparing = true
+        Task {
+            let items = await Task.detached(priority: .userInitiated) { AppInventory.removalItems(for: apps) }.value
+            isPreparing = false
+            let hasPrivateData = apps.contains(where: \.keepsDataPrivate)
+            review = ReviewBatch(items: items,
+                                 note: hasPrivateData ? "Data macOS keeps private stays where it is." : nil)
+        }
     }
 
     // MARK: - Left column
 
     @ViewBuilder
     private var side: some View {
-        Headline(bytes: model.totalSize,
-                 caption: "in \(model.apps.count) app\(model.apps.count == 1 ? "" : "s") and the data Whiskling can reach, not counting apps built into macOS.")
-        Button("Measure again") { model.refresh() }
-            .buttonStyle(PillButtonStyle())
-            .disabled(model.isLoading)
-            .padding(.top, 18)
+        let chosen = chosen
+        if chosen.isEmpty {
+            Headline(bytes: model.totalSize,
+                     caption: "in \(model.apps.count) app\(model.apps.count == 1 ? "" : "s") and the data Whiskling can reach, not counting apps built into macOS.")
+            Button("Measure again") { model.refresh() }
+                .buttonStyle(PillButtonStyle())
+                .disabled(model.isLoading)
+                .padding(.top, 18)
+        } else {
+            Headline(bytes: chosen.reduce(0) { $0 + $1.totalSize },
+                     caption: "in \(chosen.count) ticked app\(chosen.count == 1 ? "" : "s") and the data they keep.")
+            Button(isPreparing ? "Checking…" : "Sweep to Trash…") { prepareReview(chosen) }
+                .buttonStyle(PillButtonStyle(filled: true))
+                .disabled(isPreparing)
+                .padding(.top, 18)
+        }
         Text(progressText ?? measuredText)
             .font(.system(size: 12))
             .foregroundStyle(Theme.muted)
@@ -134,6 +176,12 @@ struct AppsView: View {
 
     private func row(_ app: InstalledApp, share: Double, color: Color) -> some View {
         HStack(spacing: 14) {
+            RowTick(isOn: Binding(
+                get: { ticked.contains(app.id) },
+                set: { on in
+                    if on { ticked.insert(app.id) } else { ticked.remove(app.id) }
+                }
+            ), name: app.name, blockedReason: blockedReason(app))
             Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
                 .resizable()
                 .frame(width: 36, height: 36)

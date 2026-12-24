@@ -163,6 +163,43 @@ enum AppInventory {
         )
     }
 
+    // MARK: - Removal
+
+    /// Everything to move to the Trash for `apps`: each app, then the data folders only it uses.
+    static func removalItems(for apps: [InstalledApp]) -> [CleanupItem] {
+        let removing = Set(apps.map(\.path))
+        // Read the installed apps again, so an app added since the last measurement still counts.
+        let others = findApps().filter { !removing.contains($0.path) }.map { url in
+            (name: url.deletingPathExtension().lastPathComponent,
+             folders: supportFolders(of: url).map { $0.path.lowercased() })
+        }
+        var seen = Set<String>()
+        return apps.flatMap { app -> [CleanupItem] in
+            let appItem = CleanupItem(url: app.url, title: app.name, size: app.size, purpose: .app)
+            let data = supportFolders(of: app.url).compactMap { folder -> CleanupItem? in
+                let path = folder.path.lowercased()
+                guard seen.insert(path).inserted else { return nil }
+                let owner = others.first { other in
+                    other.folders.contains { $0 == path || $0.hasPrefix(path + "/") || path.hasPrefix($0 + "/") }
+                }
+                let measured = folderSize(folder)
+                let keep = appItem.isProtected ? "Its app is staying" : owner.map { "Also used by \($0.name)" }
+                    ?? (measured.blocked ? "macOS won't let Whiskling read all of it" : nil)
+                let kind = folder.path.contains("/Library/Caches/") ? "cache" : "data"
+                return CleanupItem(url: folder, title: "\(app.name) \(kind)", size: measured.size,
+                                   purpose: .appData(appPath: app.path), keepReason: keep)
+            }
+            return [appItem] + data
+        }
+    }
+
+    private static func supportFolders(of app: URL) -> [URL] {
+        let info = Bundle(url: app)?.infoDictionary
+        let bundleID = info?["CFBundleIdentifier"] as? String
+        return supportFolders(names: [bundleID, app.deletingPathExtension().lastPathComponent,
+                                      info?["CFBundleName"] as? String], bundleID: bundleID)
+    }
+
     private static func later(_ a: Date?, _ b: Date?) -> Date? { [a, b].compactMap { $0 }.max() }
 
     /// Names come from the app itself, so ignore any that would lead somewhere else.
