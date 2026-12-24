@@ -10,7 +10,7 @@ enum SystemSpace {
     private static let macOSTitle = "macOS"
     private static let startupTitle = "Startup and security files"
     private static let updateTitle = "macOS updates"
-    private static let memoryTitle = "Memory overflow"
+    private static let memoryTitle = "Memory and sleep files"
     private static let usersTitle = "Shared and other users"
 
     /// Explanations for the groups made here, which aren't real folders.
@@ -19,7 +19,7 @@ enum SystemSpace {
         macOSTitle: "The system itself. It can't be changed or removed.",
         startupTitle: "What your Mac needs to start up, plus parts of Safari and macOS",
         updateTitle: "Used while macOS installs updates",
-        memoryTitle: "Space macOS uses when memory is full. Restarting usually shrinks it.",
+        memoryTitle: "Where macOS keeps memory when it runs out or your Mac sleeps",
         usersTitle: "Files from other people's accounts, or shared between them",
         hiddenTitle: "What Whiskling can't see into, such as private app data, the Trash and backup snapshots",
     ]
@@ -28,6 +28,8 @@ enum SystemSpace {
     /// of the disk, so /Library and /System/Volumes/Data/Library are the same folder.
     private static let dataVolume = "/System/Volumes/Data"
     private static let foldersAlsoAtTop: Set<String> = ["Library", "private", "opt"]
+
+    private static let smallestPart: Int64 = 10_000_000
 
     static func isPresent(in root: FileNode) -> Bool {
         root.children.contains { $0.isSynthetic && $0.name == title }
@@ -47,13 +49,17 @@ enum SystemSpace {
         }
         parts.append(group(startupTitle, at: root.url, size: spaceUsed(by: "/System/Volumes/Preboot")))
         parts.append(group(updateTitle, at: root.url, size: spaceUsed(by: "/System/Volumes/Update")))
-        parts.append(group(memoryTitle, at: root.url, size: spaceUsed(by: "/System/Volumes/VM")))
+        let sleepImage = DiskScanner.allocatedSize(of: URL(fileURLWithPath: "/private/var/vm/sleepimage"))
+        parts.append(group(memoryTitle, at: root.url, size: spaceUsed(by: "/System/Volumes/VM") + sleepImage))
+        // Tiny parts would only be clutter. They count as hidden.
+        parts.removeAll { $0.size < smallestPart }
         if Task.isCancelled { return }
 
         // Whatever is in use but wasn't found. Read last, so it matches the free space shown.
         guard let disk = DiskSpace.current() else { return }
         let found = root.size + parts.reduce(Int64(0)) { $0 + $1.size }
-        parts.append(group(hiddenTitle, at: root.url, size: max(disk.total - disk.free - found, 0)))
+        let hidden = group(hiddenTitle, at: root.url, size: max(disk.total - disk.free - found, 0), children: lockedFolders(in: root))
+        parts.append(hidden)
 
         let system = group(title, at: root.url, children: parts)
         guard system.size > 0 else { return }
@@ -76,9 +82,7 @@ enum SystemSpace {
             if Task.isCancelled { break }
             let name = url.lastPathComponent
             if ["Applications", "Users", "Volumes"].contains(name) { continue }
-            let node = scan(foldersAlsoAtTop.contains(name) ? URL(fileURLWithPath: "/" + name, isDirectory: true) : url)
-            // Locked system folders with technical names would only be clutter. They count as hidden.
-            if node.size > 0 { result.append(node) }
+            result.append(scan(foldersAlsoAtTop.contains(name) ? URL(fileURLWithPath: "/" + name, isDirectory: true) : url))
         }
 
         let home = Paths.home.canonicalPath
@@ -87,6 +91,17 @@ enum SystemSpace {
             .map(scan)
         result.append(group(usersTitle, at: root.url, children: others))
         return result
+    }
+
+    /// The folders the scan wasn't allowed into, to show what the hidden space may belong to.
+    /// macOS doesn't give their sizes.
+    private static func lockedFolders(in node: FileNode) -> [FileNode] {
+        if node.isUnreadable {
+            let copy = FileNode(url: node.url, isDirectory: true)
+            copy.isUnreadable = true
+            return [copy]
+        }
+        return node.children.flatMap(lockedFolders)
     }
 
     private static func folders(in url: URL) -> [URL] {
