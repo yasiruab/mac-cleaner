@@ -90,6 +90,13 @@ final class AppsModel: ObservableObject {
         }
     }
 
+    /// Drops removed apps from the list straight away, then measures again.
+    func removeItems(atPaths paths: Set<String>) {
+        guard !paths.isEmpty else { return }
+        apps.removeAll { paths.contains($0.path) }
+        refresh()
+    }
+
     private func show(_ report: AppReport) {
         apps = report.apps.sorted { $0.totalSize > $1.totalSize }
         historyStart = report.historyStart
