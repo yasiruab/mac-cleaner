@@ -1,13 +1,13 @@
 import Foundation
 
 /// One entry in the space map tree: a folder, a large file, or a synthetic
-/// "other files" bucket that groups the small files of a folder.
+/// group: the small files of a folder, or a part of "System and hidden".
 final class FileNode: Identifiable, Hashable {
     let id = UUID()
     let url: URL
     let name: String
     let isDirectory: Bool
-    /// True for the "N small files" bucket, which is not a real path.
+    /// True for groups that are not a real path.
     let isSynthetic: Bool
     var size: Int64
     var children: [FileNode] = []

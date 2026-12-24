@@ -9,6 +9,8 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   folders and files by size, drawn as the bristles of a broom. Click to drill in.
   A home scan also counts your apps, with Apps and App data (the files they keep in
   `~/Library`) as separate items. Also shows how much of the disk is free.
+  "System and hidden" covers the rest of the disk (macOS, shared folders, and what macOS
+  keeps private), so the map adds up to the space in use.
 - **Cleanup**: measures the usual space hogs and lets you tick what to remove:
   - App caches (`~/Library/Caches`) and logs (`~/Library/Logs`)
   - Xcode: DerivedData, old Archives, device support files, simulator caches
