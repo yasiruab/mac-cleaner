@@ -4,8 +4,8 @@ import SwiftUI
 /// Installed apps by size, with when each was last used. Only shows; removes nothing.
 struct AppsView: View {
     enum Order: String, CaseIterable {
-        case size = "Biggest first"
-        case unused = "Least used first"
+        case size = "Biggest"
+        case unused = "Least used"
     }
 
     @EnvironmentObject private var model: AppsModel
@@ -30,7 +30,7 @@ struct AppsView: View {
     @ViewBuilder
     private var side: some View {
         Headline(bytes: model.totalSize,
-                 caption: "in \(model.apps.count) app\(model.apps.count == 1 ? "" : "s") and the data they keep, not counting the ones built into macOS.")
+                 caption: "in \(model.apps.count) app\(model.apps.count == 1 ? "" : "s") and the data Whiskling can reach, not counting apps built into macOS.")
         Button("Measure again") { model.refresh() }
             .buttonStyle(PillButtonStyle())
             .disabled(model.isLoading)
@@ -39,12 +39,8 @@ struct AppsView: View {
             .font(.system(size: 12))
             .foregroundStyle(Theme.muted)
             .padding(.top, 8)
-        Picker("Order", selection: $order) {
-            ForEach(Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-        }
-        .labelsHidden()
-        .fixedSize()
-        .padding(.top, 16)
+        orderSwitch
+            .padding(.top, 16)
         if !model.apps.isEmpty {
             Text(historyNote)
                 .font(.system(size: 12))
@@ -52,6 +48,26 @@ struct AppsView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
         }
+    }
+
+    private var orderSwitch: some View {
+        HStack(spacing: 0) {
+            ForEach(Order.allCases, id: \.self) { item in
+                Button { order = item } label: {
+                    Text(item.rawValue)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(order == item ? Theme.ink : Theme.cream)
+                        .frame(width: 92, height: 30)
+                        .background(Capsule().fill(order == item ? Theme.cream : .clear))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(item == .size ? "Biggest apps first" : "Apps with no recorded use first, then the longest ago")
+                .accessibilityAddTraits(order == item ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Capsule().fill(Theme.raised))
     }
 
     private var progressText: String? {
@@ -170,6 +186,7 @@ struct AppsView: View {
                 ? "\(app.size.formattedBytes) app + at least \(app.supportSize.formattedBytes) data (some is unreachable)"
                 : "Not counting its data, which is unreachable due to disk access restrictions"
         }
+        if app.keepsDataPrivate { return "Its data is private, so it isn't counted" }
         return app.supportSize >= 1_000_000 ? "\(app.size.formattedBytes) app + \(app.supportSize.formattedBytes) data" : nil
     }
 

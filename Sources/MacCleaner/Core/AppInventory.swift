@@ -1,6 +1,7 @@
 import AppKit
 import CoreServices
 import Foundation
+import Security
 
 /// An installed app, how much space it takes and when it was last used.
 struct InstalledApp: Identifiable, Hashable, Codable {
@@ -13,6 +14,9 @@ struct InstalledApp: Identifiable, Hashable, Codable {
     let supportSize: Int64
     /// True when macOS refused access to some of that data, so `supportSize` is too low.
     let supportBlocked: Bool
+    /// True for sandboxed apps (most App Store ones). Their data is in ~/Library/Containers,
+    /// which Whiskling doesn't read.
+    let keepsDataPrivate: Bool
     /// nil means nothing was recorded, not that the app was never used.
     let lastUsed: Date?
 
@@ -113,8 +117,22 @@ enum AppInventory {
             size: folderSize(url).size,
             supportSize: supportSize,
             supportBlocked: blocked,
+            keepsDataPrivate: isSandboxed(url),
             lastUsed: [recorded, remembered].compactMap { $0 }.max()
         )
+    }
+
+    /// Reads the app's own signature, so it needs no access to the app's data.
+    private static func isSandboxed(_ url: URL) -> Bool {
+        var code: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else { return false }
+        var info: CFDictionary?
+        let flags = SecCSFlags(rawValue: kSecCSSigningInformation)
+        guard SecCodeCopySigningInformation(code, flags, &info) == errSecSuccess,
+              let details = info as? [String: Any],
+              let entitlements = details[kSecCodeInfoEntitlementsDict as String] as? [String: Any]
+        else { return false }
+        return entitlements["com.apple.security.app-sandbox"] as? Bool ?? false
     }
 
     /// Existing data folders for an app, without repeats.
