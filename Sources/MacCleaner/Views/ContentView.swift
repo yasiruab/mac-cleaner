@@ -8,100 +8,136 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case history = "History"
 
     var id: Self { self }
+}
 
-    var icon: String {
-        switch self {
-        case .spaceMap: "chart.pie"
-        case .cleanup: "sparkles"
-        case .largeFiles: "doc.badge.ellipsis"
-        case .history: "clock.arrow.circlepath"
-        }
-    }
+@MainActor
+final class Navigator: ObservableObject {
+    @Published var selection: SidebarItem = .spaceMap
 }
 
 struct ContentView: View {
-    @State private var selection: SidebarItem = .spaceMap
+    @StateObject private var navigator = Navigator()
 
     var body: some View {
-        // A hand-made two-column layout. NavigationSplitView's sidebar column
-        // rendered nothing at all on the target Mac (not a List, not plain
-        // buttons), so this avoids it entirely.
-        HStack(spacing: 0) {
-            sidebar
-                .frame(width: 200)
-                .background(.regularMaterial)
-            Divider()
-            VStack(spacing: 0) {
-                Group {
-                    switch selection {
-                    case .spaceMap: SpaceMapView()
-                    case .cleanup: CleanupView()
-                    case .largeFiles: LargeFilesView()
-                    case .history: HistoryView()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        Group {
+            switch navigator.selection {
+            case .spaceMap: SpaceMapView()
+            case .cleanup: CleanupView()
+            case .largeFiles: LargeFilesView()
+            case .history: HistoryView()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-    }
-
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Whiskling")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
-                .padding(.bottom, 4)
-            ForEach(SidebarItem.allCases) { item in
-                SidebarRow(item: item, isSelected: selection == item) {
-                    selection = item
-                }
-            }
-            Spacer()
-        }
-        .padding(.horizontal, 8)
-        .padding(.top, 12)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .environmentObject(navigator)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.ground)
+        .foregroundStyle(Theme.cream)
+        .tint(Theme.amber)
+        .ignoresSafeArea()
+        .preferredColorScheme(.dark)
     }
 }
 
-struct SidebarRow: View {
-    let item: SidebarItem
-    let isSelected: Bool
-    let action: () -> Void
+/// The frame every screen shares: a column with the screen's headline and
+/// the screen names on the left, and the screen's own content on the right.
+///
+/// This is a plain HStack on purpose. NavigationSplitView's sidebar column
+/// rendered nothing at all on the target Mac.
+struct SweepScreen<Side: View, Content: View>: View {
+    @ViewBuilder var side: Side
+    @ViewBuilder var content: Content
+    @EnvironmentObject private var navigator: Navigator
 
     var body: some View {
-        Button(action: action) {
-            Label(item.rawValue, systemImage: item.icon)
-                .foregroundStyle(isSelected ? Color.white : Color.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(isSelected ? Color.accentColor : Color.clear)
-                )
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Whiskling")
+                    .font(Theme.display(13, .bold))
+                    .padding(.bottom, 18)
+                side
+                Spacer(minLength: 12)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(SidebarItem.allCases) { item in
+                        navButton(item)
+                    }
+                }
+            }
+            .frame(width: 236, alignment: .leading)
+            .padding(.leading, 28)
+            .padding(.top, 50)
+            .padding(.bottom, 26)
+
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func navButton(_ item: SidebarItem) -> some View {
+        let isCurrent = navigator.selection == item
+        return Button {
+            navigator.selection = item
+        } label: {
+            Text(item.rawValue)
+                .font(.system(size: 17, weight: isCurrent ? .bold : .medium))
+                .foregroundStyle(isCurrent ? Theme.amber : Theme.muted)
+                .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+}
+
+/// The big number at the top of the left column, with a line under it.
+struct Headline: View {
+    let value: String
+    var unit = ""
+    let caption: String
+
+    init(bytes: Int64, caption: String) {
+        let parts = bytes.formattedBytes.split(separator: " ", maxSplits: 1).map(String.init)
+        value = bytes == 0 ? "0" : parts.first ?? ""
+        unit = bytes == 0 ? "GB" : (parts.count > 1 ? parts[1] : "")
+        self.caption = caption
+    }
+
+    init(_ value: String, caption: String) {
+        self.value = value
+        self.caption = caption
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(value).font(Theme.display(54)).monospacedDigit()
+                Text(unit).font(Theme.display(22))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .accessibilityElement(children: .combine)
+            Text(caption)
+                .font(.system(size: 15))
+                .foregroundStyle(Theme.soft)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
 /// Horizontal bar showing a fraction.
 struct SizeBar: View {
     let fraction: Double
+    var color: Color = Theme.amber
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
+                Capsule().fill(Theme.ground)
                 Capsule()
-                    .fill(Color.accentColor.gradient)
-                    .frame(width: max(2, geo.size.width * min(max(fraction, 0), 1)))
+                    .fill(color)
+                    .frame(width: max(4, geo.size.width * min(max(fraction, 0), 1)))
             }
         }
-        .frame(height: 6)
+        .frame(height: 7)
     }
 }
 

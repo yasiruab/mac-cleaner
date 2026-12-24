@@ -29,9 +29,9 @@ struct ReviewSheet: View {
                 resultView(results)
             } else {
                 Text("Move \(allowed.count) item\(allowed.count == 1 ? "" : "s") to the Trash?")
-                    .font(.title2.bold())
+                    .font(Theme.display(21))
                 Text("This frees about **\(total.formattedBytes)** once you empty the Trash. Until then you can put anything back from the Trash in Finder.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.soft)
 
                 List {
                     ForEach(allowed) { item in
@@ -45,11 +45,14 @@ struct ReviewSheet: View {
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.raised))
                 .frame(minHeight: 260)
 
                 HStack {
                     Spacer()
                     Button("Cancel", role: .cancel) { dismiss() }
+                        .buttonStyle(PillButtonStyle())
                         .keyboardShortcut(.cancelAction)
                     Button(role: .destructive) {
                         moveToTrash()
@@ -57,16 +60,19 @@ struct ReviewSheet: View {
                         if isWorking {
                             ProgressView().controlSize(.small)
                         } else {
-                            Text("Move to Trash")
+                            Text("Sweep to Trash")
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PillButtonStyle(filled: true))
                     .disabled(allowed.isEmpty || isWorking)
                 }
             }
         }
         .padding(20)
         .frame(width: 620, height: 480)
+        .background(Theme.ground)
+        .foregroundStyle(Theme.cream)
+        .preferredColorScheme(.dark)
     }
 
     private func row(_ item: CleanupItem, note: String?) -> some View {
@@ -75,12 +81,12 @@ struct ReviewSheet: View {
                 Text(item.title).lineLimit(1)
                 Text(note ?? item.url.displayPath)
                     .font(.caption)
-                    .foregroundStyle(note == nil ? Color.secondary : Color.orange)
+                    .foregroundStyle(note == nil ? Theme.muted : Theme.yellow)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer()
-            Text(item.size.formattedBytes).monospacedDigit().foregroundStyle(.secondary)
+            Text(item.size.formattedBytes).monospacedDigit().foregroundStyle(Theme.soft)
         }
         .opacity(note == nil ? 1 : 0.6)
     }
@@ -93,10 +99,10 @@ struct ReviewSheet: View {
 
         Label("Moved \(moved.count) item\(moved.count == 1 ? "" : "s") (\(freed.formattedBytes)) to the Trash",
               systemImage: "checkmark.circle.fill")
-            .font(.title2.bold())
-            .foregroundStyle(.green)
+            .font(Theme.display(21))
+            .foregroundStyle(Theme.mint)
         Text("Empty the Trash in Finder to actually free the space.")
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.soft)
 
         if !failed.isEmpty {
             Text("\(failed.count) item\(failed.count == 1 ? "" : "s") couldn't be moved:")
@@ -104,21 +110,24 @@ struct ReviewSheet: View {
             List(failed) { entry in
                 VStack(alignment: .leading) {
                     Text(entry.originalPath).lineLimit(1).truncationMode(.middle)
-                    Text(entry.error ?? "").font(.caption).foregroundStyle(.red)
+                    Text(entry.error ?? "").font(.caption).foregroundStyle(Theme.yellow)
                 }
             }
+            .scrollContentBackground(.hidden)
         } else {
             Spacer()
         }
 
         HStack {
             Button("Open Trash") { openTrash() }
+                .buttonStyle(PillButtonStyle())
             Spacer()
             Button("Done") {
                 let movedPaths = Set(moved.map(\.originalPath))
                 onFinished(Set(canonicalPaths.filter { movedPaths.contains($0.key) }.map(\.value)))
                 dismiss()
             }
+            .buttonStyle(PillButtonStyle(filled: true))
             .keyboardShortcut(.defaultAction)
         }
     }
