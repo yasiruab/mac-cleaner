@@ -31,7 +31,9 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   and waits for you to confirm.
 - **Removing an app** moves only the app itself and folders that match it in
   `~/Library/Application Support` and `~/Library/Caches`. Open apps, folders another app
-  also uses, and data macOS keeps private are left alone.
+  also uses, and data macOS keeps private are left alone. macOS stops apps from
+  changing each other, so Whiskling asks Finder to move most apps, which needs your OK
+  the first time.
 - **Protected locations** are never touched otherwise (see `SafetyGuard.swift`): anything
   outside your home folder, Documents, Desktop, iCloud Drive, cloud storage
   folders, Mail, Messages, Keychains, app containers, Preferences, iPhone backups,

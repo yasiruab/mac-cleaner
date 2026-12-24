@@ -51,9 +51,11 @@ struct AppsView: View {
         Task {
             let items = await Task.detached(priority: .userInitiated) { AppInventory.removalItems(for: apps) }.value
             isPreparing = false
-            let hasPrivateData = apps.contains(where: \.keepsDataPrivate)
-            review = ReviewBatch(items: items,
-                                 note: hasPrivateData ? "Data macOS keeps private stays where it is." : nil)
+            var note = "Finder moves the apps. macOS may ask if Whiskling can control Finder, or for your password."
+            if apps.contains(where: \.keepsDataPrivate) {
+                note += " Data macOS keeps private stays where it is."
+            }
+            review = ReviewBatch(items: items, note: note)
         }
     }
 

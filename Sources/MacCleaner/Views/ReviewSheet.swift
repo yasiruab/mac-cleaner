@@ -52,6 +52,7 @@ struct ReviewSheet: View {
                 }
                 if let note = batch.note {
                     Text(note).font(.caption).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 List {

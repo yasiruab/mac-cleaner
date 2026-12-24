@@ -82,8 +82,6 @@ enum SafetyGuard {
         if NSWorkspace.shared.runningApplications.contains(where: { $0.bundleURL?.standardizedFileURL.path == path }) {
             return "Open now, so quit it first"
         }
-        // Mostly App Store apps, which belong to the system. Finder can ask for a password; Whiskling can't.
-        if !FileManager.default.isWritableFile(atPath: path) { return "Only Finder can remove this one" }
         return nil
     }
 
