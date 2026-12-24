@@ -7,13 +7,17 @@ struct CleanupItem: Identifiable, Hashable {
     let detail: String
     let size: Int64
     let protectionReason: String?
+    /// What this is, which decides the safety rules it has to pass.
+    let purpose: SafetyGuard.Purpose
 
-    init(url: URL, title: String? = nil, detail: String? = nil, size: Int64) {
+    init(url: URL, title: String? = nil, detail: String? = nil, size: Int64,
+         purpose: SafetyGuard.Purpose = .file, keepReason: String? = nil) {
         self.url = url
         self.title = title ?? url.lastPathComponent
         self.detail = detail ?? url.displayPath
         self.size = size
-        self.protectionReason = SafetyGuard.protectionReason(for: url)
+        self.purpose = purpose
+        self.protectionReason = keepReason ?? SafetyGuard.protectionReason(for: url, as: purpose)
     }
 
     var isProtected: Bool { protectionReason != nil }

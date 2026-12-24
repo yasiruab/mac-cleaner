@@ -54,14 +54,33 @@ enum FriendlyNames {
         "node_modules": "JavaScript packages for a project, reinstallable",
     ]
 
+    /// Folders outside the home folder, by full path, because their names are used elsewhere too.
+    private static let systemTitles: [String: String] = [
+        "/Library": "Shared library",
+        "/private": "Temporary and working files",
+        "/opt": "Command-line tools",
+        "/System/Volumes/Data/System": "macOS downloads",
+        "/System/Volumes/Data/usr": "Other command-line tools",
+    ]
+
+    private static let systemDetails: [String: String] = [
+        "/Library": "App files, tools and settings shared by everyone on this Mac",
+        "/private": "Files macOS and apps are using now, plus logs",
+        "/opt": "Tools installed with Homebrew and similar",
+        "/System/Volumes/Data/System": "Extras macOS downloads, such as voices, fonts, AI models and simulators",
+    ]
+
     static func title(for node: FileNode) -> String {
         if node.isSynthetic { return node.name }
         if node.url.path == "/Applications" { return "Apps" }
+        if let system = systemTitles[node.url.path] { return system }
+        if node.url.pathExtension == "app" { return node.url.deletingPathExtension().lastPathComponent }
         return titles[node.name] ?? node.name
     }
 
     static func detail(for node: FileNode) -> String? {
-        if node.isSynthetic { return "Lots of small files added together" }
+        if node.isSynthetic { return SystemSpace.details[node.name] ?? "Lots of small files added together" }
+        if let system = systemDetails[node.url.path] { return system }
         if node.url.path == "/Applications" { return "The apps themselves. The files they keep are in App data." }
         if node.name == "Library", node.parent?.children.contains(where: { $0.name == "Application Support" }) == true {
             return "Caches, developer files and settings. App data is counted separately."
