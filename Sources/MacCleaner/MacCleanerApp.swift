@@ -9,7 +9,7 @@ struct MacCleanerApp: App {
     @StateObject private var log = LogStore()
 
     var body: some Scene {
-        WindowGroup("Mac Cleaner") {
+        WindowGroup("Whiskling") {
             ContentView()
                 .environmentObject(scan)
                 .environmentObject(cleanup)

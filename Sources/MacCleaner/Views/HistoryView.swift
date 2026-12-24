@@ -12,7 +12,7 @@ struct HistoryView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("History").font(.title2.bold())
-                    Text("Everything Mac Cleaner has moved to the Trash · \(freedTotal.formattedBytes) in total")
+                    Text("Everything Whiskling has moved to the Trash · \(freedTotal.formattedBytes) in total")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()

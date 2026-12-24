@@ -141,7 +141,7 @@ struct CleanupView: View {
                 Image(systemName: "trash").frame(width: 20).foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Trash").font(.headline)
-                    Text("Space is only freed when you empty the Trash. Mac Cleaner never empties it for you.")
+                    Text("Space is only freed when you empty the Trash. Whiskling never empties it for you.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
