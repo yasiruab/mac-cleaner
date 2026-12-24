@@ -1,11 +1,13 @@
 #!/bin/bash
-# Builds a release copy of Mac Cleaner and wraps it in a .app bundle
-# so it can be moved to /Applications. Output: build/Mac Cleaner.app
+# Builds a release copy of Whiskling and wraps it in a .app bundle
+# so it can be moved to /Applications. Output: build/Whiskling.app
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_NAME="Mac Cleaner"
-EXECUTABLE="MacCleaner"
+APP_NAME="Whiskling"
+PRODUCT="MacCleaner"      # Swift target name
+EXECUTABLE="Whiskling"    # name inside the bundle, shown in Activity Monitor
+# Keeps the app's original identifier so macOS permissions carry over.
 BUNDLE_ID="local.maccleaner.app"
 VERSION="0.1.0"
 
@@ -16,7 +18,8 @@ BIN_DIR="$(swift build -c release --show-bin-path)"
 APP="build/${APP_NAME}.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/$EXECUTABLE" "$APP/Contents/MacOS/$EXECUTABLE"
+cp "$BIN_DIR/$PRODUCT" "$APP/Contents/MacOS/$EXECUTABLE"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -26,6 +29,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleName</key><string>${APP_NAME}</string>
     <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
     <key>CFBundleExecutable</key><string>${EXECUTABLE}</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>

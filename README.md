@@ -1,4 +1,4 @@
-# Mac Cleaner
+# Whiskling
 
 A small personal macOS app that shows what's taking up disk space and helps you
 reclaim it safely. SwiftUI, macOS 14 or newer.
@@ -41,7 +41,7 @@ scheme and *My Mac*, press ⌘R.
 
 ```bash
 ./build-app.sh
-open "build/Mac Cleaner.app"
+open "build/Whiskling.app"
 ```
 
 Then move it to `/Applications`. The app works without Full Disk Access: it
@@ -54,6 +54,15 @@ Xcode creates) when it finds one, so Full Disk Access stays on across rebuilds.
 The first time, macOS may ask to let `codesign` use the key: choose Always Allow.
 Without a certificate it signs ad hoc, and Full Disk Access has to be switched
 on again after each rebuild.
+
+## Name and icon
+
+The app was first called Mac Cleaner. The Swift target, the bundle identifier
+(`local.maccleaner.app`) and the data folder keep the old name on purpose, so
+saved scans, history and macOS permissions carry over.
+
+`Resources/AppIcon.svg` is the icon's source and `Resources/AppIcon.icns` is what
+ships in the app.
 
 ## Not in v1 yet
 
