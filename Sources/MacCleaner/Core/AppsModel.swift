@@ -34,7 +34,7 @@ final class AppsModel: ObservableObject {
     var totalSize: Int64 { apps.reduce(0) { $0 + $1.totalSize } }
 
     func usage(of app: InstalledApp) -> AppUsage {
-        AppUsage.of(app, isRunning: running.contains(app.path), historyStart: historyStart)
+        AppUsage.of(app, isRunning: running.contains(app.path))
     }
 
     /// Measures again when the shown results are missing or over an hour old.

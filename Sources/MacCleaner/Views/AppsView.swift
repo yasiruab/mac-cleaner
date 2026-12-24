@@ -141,7 +141,7 @@ struct AppsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(app.name).font(.system(size: 15, weight: .bold))
                 HStack(spacing: 8) {
-                    usageLabel(model.usage(of: app))
+                    usageLabel(model.usage(of: app)).layoutPriority(1)
                     if let extra = supportText(app) {
                         Text(extra).foregroundStyle(Theme.muted)
                     }
@@ -187,10 +187,10 @@ struct AppsView: View {
     private func supportText(_ app: InstalledApp) -> String? {
         if app.supportBlocked {
             return app.supportSize >= 1_000_000
-                ? "\(app.size.formattedBytes) app + at least \(app.supportSize.formattedBytes) data (some is unreachable)"
-                : "Not counting its data, which is unreachable due to disk access restrictions"
+                ? "\(app.size.formattedBytes) app + \(app.supportSize.formattedBytes) data, some unreachable"
+                : "Data unreachable, not counted"
         }
-        if app.keepsDataPrivate { return "Its data is private, so it isn't counted" }
+        if app.keepsDataPrivate { return "Data private, not counted" }
         return app.supportSize >= 1_000_000 ? "\(app.size.formattedBytes) app + \(app.supportSize.formattedBytes) data" : nil
     }
 

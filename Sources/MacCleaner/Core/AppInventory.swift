@@ -22,7 +22,7 @@ struct InstalledApp: Identifiable, Hashable, Codable {
     /// When the app last changed its own data, logs or settings. Older than macOS's
     /// record of use, which system updates can wipe.
     let lastActive: Date?
-    /// True when `lastActive` could be too early: some data was unreachable, or only
+    /// True when `lastActive` could be too early: some data is private or unreachable, or only
     /// the settings file was found, which many apps rarely change.
     let activityIsMinimum: Bool
 
@@ -60,7 +60,7 @@ struct AppUsage: Equatable {
         Calendar.current.date(byAdding: .day, value: -idleDays, to: now) ?? now
     }
 
-    static func of(_ app: InstalledApp, isRunning: Bool, historyStart: Date?, now: Date = Date()) -> AppUsage {
+    static func of(_ app: InstalledApp, isRunning: Bool, now: Date = Date()) -> AppUsage {
         if isRunning { return AppUsage(evidence: .openNow, isHardlyUsed: false) }
         let cutoff = cutoff(now)
         if let used = app.lastUsed { return AppUsage(evidence: .used(used), isHardlyUsed: used < cutoff) }
@@ -147,6 +147,7 @@ enum AppInventory {
         }
 
         let recorded = spotlightDate(url)
+        let sandboxed = isSandboxed(url)
         let remembered = usage.lastSeen[bundleID ?? url.path]
         return InstalledApp(
             path: url.path,
@@ -155,10 +156,10 @@ enum AppInventory {
             size: folderSize(url).size,
             supportSize: supportSize,
             supportBlocked: blocked,
-            keepsDataPrivate: isSandboxed(url),
+            keepsDataPrivate: sandboxed,
             lastUsed: [recorded, remembered].compactMap { $0 }.max(),
             lastActive: later(newest, settings),
-            activityIsMinimum: blocked || newest == nil
+            activityIsMinimum: blocked || sandboxed || newest == nil
         )
     }
 
