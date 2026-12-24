@@ -56,8 +56,43 @@ enum DiskScanner {
             : (try? root.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier as? NSObject
         var large: [LargeFile] = []
         let node = scanDirectory(root, rootVolume: rootVolume, counter: counter, large: &large)
+        if root.canonicalPath == Paths.home.canonicalPath, !Task.isCancelled {
+            separateApps(in: node, counter: counter)
+        }
         large.sort { $0.size > $1.size }
         return ScanResult(root: node, largeFiles: large)
+    }
+
+    /// Puts the apps and the data they keep next to each other at the top of a home scan.
+    /// The apps are outside the home folder, and their data is deep inside ~/Library, so
+    /// otherwise neither is easy to see.
+    private static func separateApps(in home: FileNode, counter: ScanCounter) {
+        // Files inside apps can't be removed one by one, so keep them out of Large Files.
+        var ignored: [LargeFile] = []
+        let apps = scanDirectory(URL(fileURLWithPath: "/Applications", isDirectory: true),
+                                 rootVolume: nil, counter: counter, large: &ignored)
+        apps.parent = home
+        home.children.append(apps)
+        home.size += apps.size
+
+        if let library = home.children.first(where: { $0.name == "Library" }),
+           let data = library.children.first(where: { $0.name == "Application Support" }) {
+            library.children.removeAll { $0 === data }
+            library.size -= data.size
+            data.parent = home
+            home.children.append(data)
+            // App Store apps keep their data in these two instead.
+            for name in ["Containers", "Group Containers"] {
+                guard let other = library.children.first(where: { $0.name == name }) else { continue }
+                library.children.removeAll { $0 === other }
+                library.size -= other.size
+                other.parent = data
+                data.children.append(other)
+                data.size += other.size
+            }
+            data.children.sort { $0.size > $1.size }
+        }
+        home.children.sort { $0.size > $1.size }
     }
 
     private static func scanDirectory(

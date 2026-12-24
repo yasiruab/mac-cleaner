@@ -157,7 +157,9 @@ struct SpaceMapView: View {
     }
 
     private func title(for node: FileNode) -> String {
-        if node.url.canonicalPath == Paths.home.canonicalPath { return "your home folder" }
+        if node.url.canonicalPath == Paths.home.canonicalPath {
+            return node.children.contains { $0.url.path == "/Applications" } ? "your home folder and apps" : "your home folder"
+        }
         if node.url.path == "/" { return "your whole disk" }
         return FriendlyNames.title(for: node)
     }
