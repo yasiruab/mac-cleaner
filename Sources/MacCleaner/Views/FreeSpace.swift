@@ -61,6 +61,7 @@ struct FreeSpaceView: View {
 
 /// Warns on every screen but the Space Map when the disk is nearly full.
 struct LowSpaceNote: View {
+    @EnvironmentObject private var navigator: Navigator
     @State private var space = DiskSpace.current()
 
     var body: some View {
@@ -71,7 +72,7 @@ struct LowSpaceNote: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Theme.coral)
                     Spacer(minLength: 8)
-                    FreeUpButton("Free up space")
+                    if navigator.selection != .cleanup { FreeUpButton("Free up space") }
                 }
                 .padding(.horizontal, 16)
                 .frame(height: 44)
