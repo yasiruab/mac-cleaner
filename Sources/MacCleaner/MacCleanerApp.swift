@@ -7,6 +7,7 @@ struct MacCleanerApp: App {
     @StateObject private var scan = ScanModel()
     @StateObject private var cleanup = CleanupModel()
     @StateObject private var apps = AppsModel()
+    @StateObject private var files = FilesModel()
     @StateObject private var log = LogStore()
 
     var body: some Scene {
@@ -15,6 +16,7 @@ struct MacCleanerApp: App {
                 .environmentObject(scan)
                 .environmentObject(cleanup)
                 .environmentObject(apps)
+                .environmentObject(files)
                 .environmentObject(log)
                 .frame(minWidth: 960, minHeight: 620)
         }

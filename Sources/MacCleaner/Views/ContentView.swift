@@ -5,7 +5,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case spaceMap = "Space Map"
     case cleanup = "Cleanup"
     case apps = "Apps"
-    case largeFiles = "Large Files"
+    case files = "Files"
     case history = "History"
 
     var id: Self { self }
@@ -25,7 +25,7 @@ struct ContentView: View {
             case .spaceMap: SpaceMapView()
             case .cleanup: CleanupView()
             case .apps: AppsView()
-            case .largeFiles: LargeFilesView()
+            case .files: FilesView()
             case .history: HistoryView()
             }
         }
