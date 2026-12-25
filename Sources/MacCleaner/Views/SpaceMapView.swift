@@ -205,7 +205,7 @@ struct SpaceMapView: View {
                 barText("macOS only gives the total for these",
                         "Click one to show it in Finder.")
                 Spacer(minLength: 8)
-            } else if asList, node.isSynthetic {
+            } else if asList, SystemSpace.contains(node) {
                 barText("Part of macOS, or shared on this Mac",
                         "Nothing here can be moved to the Trash from Whiskling.")
                 Spacer(minLength: 8)

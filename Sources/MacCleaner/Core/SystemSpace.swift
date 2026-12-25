@@ -35,6 +35,11 @@ enum SystemSpace {
         root.children.contains { $0.isSynthetic && $0.name == title }
     }
 
+    /// True for "System and hidden" and everything inside it.
+    static func contains(_ node: FileNode) -> Bool {
+        (node.isSynthetic && node.name == title) || node.parent.map(contains) ?? false
+    }
+
     /// Adds "System and hidden" to a finished scan of the home folder or the whole disk.
     static func add(to root: FileNode, counter: ScanCounter) {
         // The sums only make sense when the home folder is on the Mac's own disk.
@@ -87,6 +92,8 @@ enum SystemSpace {
             if Task.isCancelled { break }
             let name = url.lastPathComponent
             if ["Applications", "Users", "Volumes"].contains(name) { continue }
+            // Skips network mount points such as "home", which can be slow to answer.
+            guard volume.isEqual(volumeID(url.path)) else { continue }
             result.append(scan(foldersAlsoAtTop.contains(name) ? URL(fileURLWithPath: "/" + name, isDirectory: true) : url))
         }
 

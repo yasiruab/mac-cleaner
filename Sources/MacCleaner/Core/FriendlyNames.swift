@@ -7,6 +7,7 @@ enum FriendlyNames {
         ".Trash": "Trash",
         "Application Support": "App data",
         "Mobile Documents": "iCloud Drive",
+        "MobileSync": "iPhone and iPad backups",
         "CloudStorage": "Cloud storage (Dropbox, Google Drive…)",
     ]
 
@@ -33,7 +34,7 @@ enum FriendlyNames {
         "Mobile Documents": "Files stored in iCloud Drive",
         "Messages": "Messages history and attachments",
         "Mail": "Mail messages and attachments",
-        "MobileSync": "iPhone and iPad backups",
+        "MobileSync": "Backups of your devices kept on this Mac",
         ".gradle": "Android / Java build cache",
         ".android": "Android tools and emulators",
         ".npm": "JavaScript package cache",
