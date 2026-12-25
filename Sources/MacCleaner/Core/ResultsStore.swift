@@ -14,6 +14,7 @@ enum ResultsStore {
     static var cleanupURL: URL { directory.appendingPathComponent("last-cleanup.plist") }
     static var appsURL: URL { directory.appendingPathComponent("last-apps.plist") }
     static var appUsageURL: URL { directory.appendingPathComponent("app-usage.plist") }
+    static var copiesURL: URL { directory.appendingPathComponent("last-copies.plist") }
 
     static func write<T: Encodable>(_ value: T, to url: URL) {
         let encoder = PropertyListEncoder()

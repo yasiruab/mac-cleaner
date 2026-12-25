@@ -64,7 +64,7 @@ struct SpaceMapView: View {
                 .buttonStyle(PillButtonStyle())
                 .padding(.top, 18)
         } else if let node = current {
-            Headline(bytes: node.size, caption: "in \(title(for: node)).")
+            Headline(bytes: node.size, caption: SystemSpace.isPresent(in: node) ? "in use on this Mac." : "in \(title(for: node)).")
                 .help(node.url.displayPath)
             if !path.isEmpty {
                 Button {
@@ -165,10 +165,10 @@ struct SpaceMapView: View {
     }
 
     private func title(for node: FileNode) -> String {
-        if node.url.canonicalPath == Paths.home.canonicalPath {
+        if !node.isSynthetic, node.url.canonicalPath == Paths.home.canonicalPath {
             return node.children.contains { $0.url.path == "/Applications" } ? "your home folder and apps" : "your home folder"
         }
-        if node.url.path == "/" { return "your whole disk" }
+        if !node.isSynthetic, node.url.path == "/" { return "your whole disk" }
         return FriendlyNames.title(for: node)
     }
 
@@ -206,6 +206,14 @@ struct SpaceMapView: View {
                     })
                 }
                 .buttonStyle(PillButtonStyle(filled: true))
+            } else if asList, node.isSynthetic, node.name == SystemSpace.hiddenTitle {
+                barText("macOS only gives the total for these",
+                        "Click one to show it in Finder.")
+                Spacer(minLength: 8)
+            } else if asList, SystemSpace.contains(node) {
+                barText("Part of macOS, or shared on this Mac",
+                        "Nothing here can be moved to the Trash from Whiskling.")
+                Spacer(minLength: 8)
             } else if asList {
                 barText("Tick anything you no longer need",
                         "Nothing is deleted until you empty the Trash yourself.")
@@ -330,7 +338,7 @@ struct SpaceMapView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(node.canDrillDown ? "Click to see what's inside" : "Click to show it in Finder")
+            .help(node.canDrillDown ? "Click to see what's inside" : node.isSynthetic ? "" : "Click to show it in Finder")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -345,7 +353,12 @@ struct SpaceMapView: View {
     // MARK: - Helpers
 
     private func blockedReason(_ node: FileNode) -> String? {
-        node.isSynthetic ? "A group of small files, not a single item" : SafetyGuard.protectionReason(for: node.url)
+        if node.isSynthetic {
+            return node.isDirectory ? "Part of macOS, or private" : "A group of small files, not a single item"
+        }
+        // Never offer to move what can't be shown in the review first.
+        if node.isUnreadable { return "Whiskling can't see what's inside" }
+        return SafetyGuard.protectionReason(for: node.url)
     }
 
     private func toggle(_ node: FileNode) {

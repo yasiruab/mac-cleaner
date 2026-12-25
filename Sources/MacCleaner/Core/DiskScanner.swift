@@ -33,7 +33,7 @@ struct ScanResult {
 /// entry per folder, and folders smaller than `minNodeSize` drop their children.
 enum DiskScanner {
     static let minNodeSize: Int64 = 1_000_000            // 1 MB
-    static let largeFileFloor: Int64 = 50_000_000         // collect files >= 50 MB for the Large Files tab
+    static let largeFileFloor: Int64 = 50_000_000         // collect files >= 50 MB for the Files screen
 
     private static let keys: [URLResourceKey] = [
         .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey,
@@ -58,6 +58,9 @@ enum DiskScanner {
         let node = scanDirectory(root, rootVolume: rootVolume, counter: counter, large: &large)
         if root.canonicalPath == Paths.home.canonicalPath, !Task.isCancelled {
             separateApps(in: node, counter: counter)
+            SystemSpace.add(to: node, counter: counter)
+        } else if root.path == "/", !Task.isCancelled {
+            SystemSpace.add(to: node, counter: counter)
         }
         large.sort { $0.size > $1.size }
         return ScanResult(root: node, largeFiles: large)
@@ -67,7 +70,7 @@ enum DiskScanner {
     /// The apps are outside the home folder, and their data is deep inside ~/Library, so
     /// otherwise neither is easy to see.
     private static func separateApps(in home: FileNode, counter: ScanCounter) {
-        // Files inside apps can't be removed one by one, so keep them out of Large Files.
+        // Files inside apps can't be removed one by one, so keep them out of Files.
         var ignored: [LargeFile] = []
         let apps = scanDirectory(URL(fileURLWithPath: "/Applications", isDirectory: true),
                                  rootVolume: nil, counter: counter, large: &ignored)
@@ -95,7 +98,7 @@ enum DiskScanner {
         home.children.sort { $0.size > $1.size }
     }
 
-    private static func scanDirectory(
+    static func scanDirectory(
         _ url: URL, rootVolume: NSObject?, counter: ScanCounter, large: inout [LargeFile]
     ) -> FileNode {
         let node = FileNode(url: url, isDirectory: true)

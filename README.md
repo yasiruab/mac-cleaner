@@ -16,6 +16,8 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
 - **Low space warning**: when less than a tenth of the disk is free (50 GB at most),
   every screen says so. Tick *Warn me when space runs low* on the Growing screen to also
   get a notification when Whiskling is closed. It's off until you turn it on.
+  "System and hidden" covers the rest of the disk (macOS, shared folders, and what macOS
+  keeps private), so the map adds up to the space in use.
 - **Cleanup**: measures the usual space hogs and lets you tick what to remove:
   - App caches (`~/Library/Caches`) and logs (`~/Library/Logs`)
   - Xcode: DerivedData, old Archives, device support files, simulator caches
@@ -27,7 +29,15 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   their data to the Trash. macOS updates can
   wipe the system's own record of use, so older dates are estimated from when an app last
   changed its files. Hardly used means no sign of use for 90 days.
-- **Large Files**: the biggest files from the last scan, filterable by size.
+- **Files**: single files from the last scan, in three lists.
+  - *Biggest*: filterable by size.
+  - *Unopened*: big files with no sign of use for 3 months or more. macOS doesn't record
+    every opening, so files without a date are judged by when they were last changed or
+    added. Files that belong to apps and tools are left out.
+  - *Copies*: files over 1 MB with exactly the same contents, compared in full. One copy
+    of each always stays. Copies that share their space on disk (as Finder's Duplicate
+    makes them) are marked, because removing one frees nothing. Files inside apps, hidden
+    folders, `~/Library` and Git projects are left out.
 - **History**: a log of everything the app moved to the Trash.
 
 ## Safety
@@ -85,5 +95,5 @@ ships in the app.
 
 ## Not in v1 yet
 
-Duplicate finder, Docker image cleanup, deleting unavailable
+Docker image cleanup, deleting unavailable
 simulators (`xcrun simctl delete unavailable`), scheduled scans.
