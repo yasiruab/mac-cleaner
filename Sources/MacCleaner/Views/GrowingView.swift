@@ -45,7 +45,7 @@ struct GrowingView: View {
     private var side: some View {
         if !scan.isScanning, let report = growth.report, let baseline = growth.baseline, let current = growth.current {
             Headline(bytes: abs(report.total),
-                     caption: "\(report.total < 0 ? "less" : "more") in \(folderName(current)) than on \(day(baseline.scannedAt)).")
+                     caption: "\(report.total < 0 ? "less" : "more") in \(folderName(current)) than \(day(baseline.scannedAt)).")
             HStack(spacing: 8) {
                 Button("Rescan") { scan.startScan(at: URL(fileURLWithPath: current.rootPath, isDirectory: true)) }
                     .buttonStyle(PillButtonStyle())
@@ -158,7 +158,7 @@ struct GrowingView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(change.after == nil)
+        .allowsHitTesting(change.after != nil) // nothing left to show
         .help(change.after == nil ? URL(fileURLWithPath: change.path).displayPath : "Click to see it on the Space Map")
     }
 
@@ -187,12 +187,11 @@ struct GrowingView: View {
         var parts: [String] = []
         if let parent = change.parentPath { parts.append("In \(title(parent))") }
         if change.before == nil {
-            parts.append("new, or was under \(GrowthTracker.savedFloor.formattedBytes)")
+            parts.append("New, or was under \(GrowthTracker.savedFloor.formattedBytes)")
         } else if let place = change.mostlyIn {
-            parts.append("mostly \(place)")
+            parts.append("Mostly \(place)")
         }
-        let text = parts.joined(separator: ", ")
-        return text.isEmpty ? URL(fileURLWithPath: change.path).displayPath : text.prefix(1).uppercased() + text.dropFirst()
+        return parts.isEmpty ? URL(fileURLWithPath: change.path).displayPath : parts.joined(separator: ". ")
     }
 
     private func folderName(_ record: ScanRecord) -> String {
@@ -203,7 +202,7 @@ struct GrowingView: View {
     private func day(_ date: Date) -> String {
         Calendar.current.isDateInToday(date)
             ? "today at \(date.formatted(date: .omitted, time: .shortened))"
-            : date.formatted(.dateTime.day().month(.wide))
+            : "on \(date.formatted(.dateTime.day().month(.wide)))"
     }
 
     private func time(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
@@ -262,7 +261,7 @@ struct SpaceWatchToggle: View {
     private var caption: String {
         if let problem { return problem }
         if status == .needsApproval { return "Click to allow Whiskling in Login Items, so it can check in the background." }
-        let limit = DiskSpace.current().map { "under \($0.lowLimit.formattedBytes)" } ?? "nearly full"
+        let limit = DiskSpace.current().map { "under \($0.lowLimit / 1_000_000_000) GB" } ?? "nearly full"
         return "Checks every hour, even when Whiskling is closed. Low means \(limit)."
     }
 

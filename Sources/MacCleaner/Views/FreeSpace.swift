@@ -66,12 +66,18 @@ struct LowSpaceNote: View {
     var body: some View {
         Group {
             if let space, space.isLow {
-                VStack(alignment: .leading, spacing: 5) {
-                    Label("Only \(space.free.formattedBytes) free", systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 15, weight: .bold))
+                HStack(spacing: 14) {
+                    Label("Only \(space.free.formattedBytes) free on this Mac", systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Theme.coral)
+                    Spacer(minLength: 8)
                     FreeUpButton("Free up space")
                 }
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .background(RoundedRectangle(cornerRadius: 12).fill(Theme.raised))
+                .padding(.trailing, 24)
+                .padding(.vertical, 14)
             }
         }
         .onAppear { space = .current() }

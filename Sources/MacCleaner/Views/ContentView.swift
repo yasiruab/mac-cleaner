@@ -66,8 +66,6 @@ struct SweepScreen<Side: View, Content: View>: View {
                     .padding(.bottom, 18)
                 side
                 Spacer(minLength: 12)
-                // The Space Map shows this with the free space itself.
-                if navigator.selection != .spaceMap { LowSpaceNote().padding(.bottom, 16) }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(SidebarItem.allCases) { item in
                         navButton(item)
@@ -80,8 +78,12 @@ struct SweepScreen<Side: View, Content: View>: View {
             .padding(.top, 50)
             .padding(.bottom, 26)
 
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            VStack(spacing: 0) {
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // The Space Map shows this with the free space itself.
+                if navigator.selection != .spaceMap { LowSpaceNote() }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
