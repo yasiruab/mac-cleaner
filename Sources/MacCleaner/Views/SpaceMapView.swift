@@ -7,6 +7,7 @@ struct SpaceMapView: View {
     @EnvironmentObject private var scan: ScanModel
     @EnvironmentObject private var cleanup: CleanupModel
     @EnvironmentObject private var log: LogStore
+    @EnvironmentObject private var navigator: Navigator
     @AppStorage("spaceMapShowsList") private var showsList = false
     @State private var path: [FileNode] = []
     @State private var checked: Set<FileNode.ID> = []
@@ -41,6 +42,10 @@ struct SpaceMapView: View {
                 checked = []
             }
             .environmentObject(log)
+        }
+        .onAppear {
+            path = navigator.openOnSpaceMap
+            navigator.openOnSpaceMap = []
         }
         .onChange(of: scan.root) { _, _ in
             path = []

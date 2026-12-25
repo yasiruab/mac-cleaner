@@ -42,6 +42,24 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# The hourly free space check. macOS only runs it after it's turned on in the app.
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cat > "$APP/Contents/Library/LaunchAgents/${BUNDLE_ID}.space-check.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>${BUNDLE_ID}.space-check</string>
+    <key>BundleProgram</key><string>Contents/MacOS/${EXECUTABLE}</string>
+    <key>ProgramArguments</key>
+    <array><string>${EXECUTABLE}</string><string>--check-free-space</string></array>
+    <key>StartInterval</key><integer>3600</integer>
+    <key>RunAtLoad</key><true/>
+    <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
+PLIST
+
 # Sign with a real certificate when one is available. macOS remembers Full
 # Disk Access by the app's signing identity, so a stable certificate keeps
 # the permission across rebuilds; an ad-hoc signature changes every build and
