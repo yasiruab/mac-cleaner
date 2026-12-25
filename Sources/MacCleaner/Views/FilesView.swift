@@ -34,6 +34,7 @@ struct FilesView: View {
     private struct Trigger: Equatable {
         let mode: Mode
         let scannedAt: Date?
+        let isScanning: Bool
     }
 
     private var bigFiles: [LargeFile] {
@@ -46,6 +47,7 @@ struct FilesView: View {
     var body: some View {
         let big = mode == .copies ? [] : bigFiles
         SweepScreen {
+            modeSwitch.padding(.bottom, 18) // first, so it never moves between lists
             if mode == .copies {
                 copiesSide
             } else {
@@ -71,7 +73,7 @@ struct FilesView: View {
                           message: "Pick a smaller size on the left to see more.")
             }
         }
-        .task(id: Trigger(mode: mode, scannedAt: scan.scannedAt)) {
+        .task(id: Trigger(mode: mode, scannedAt: scan.scannedAt, isScanning: scan.isScanning)) {
             guard let root = scan.root, let scannedAt = scan.scannedAt else { return }
             if mode == .copies {
                 await files.compareIfNeeded(root: root, scannedAt: scannedAt)
@@ -137,7 +139,6 @@ struct FilesView: View {
         .buttonStyle(PillButtonStyle(filled: true))
         .disabled(chosen.isEmpty)
         .padding(.top, 18)
-        modeSwitch.padding(.top, 16)
         Picker("Bigger than", selection: $thresholdMB) {
             ForEach(thresholds, id: \.self) { Text(label($0)).tag($0) }
         }
@@ -172,7 +173,6 @@ struct FilesView: View {
             .buttonStyle(PillButtonStyle(filled: true))
             .disabled(tickedCopies.isEmpty || files.isComparing)
             .padding(.top, 18)
-        modeSwitch.padding(.top, 16)
         HStack(spacing: 14) {
             Button("Tick extras") { tickedCopies = suggested }
                 .disabled(suggested.isEmpty || tickedCopies == suggested)
