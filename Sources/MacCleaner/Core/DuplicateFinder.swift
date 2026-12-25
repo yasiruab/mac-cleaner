@@ -55,14 +55,15 @@ struct CopyGroup: Codable, Identifiable, Sendable {
     }
 
     /// The copy to keep when tidying up: one that can't be moved anyway, else one outside
-    /// Downloads, without "copy" or "(1)" in its name, and the oldest of what's left.
+    /// Downloads, without "copy" or "(1)" in its name, and the oldest of what's left. The shorter name wins a tie.
     var suggestedKeep: FileCopy? {
         let downloads = Paths.inHome("Downloads").path + "/"
-        func rank(_ copy: FileCopy) -> (Int, Int, Int, Double, String) {
+        func rank(_ copy: FileCopy) -> (Int, Int, Int, Double, Int, String) {
             (SafetyGuard.isAllowed(copy.url) ? 1 : 0,
              copy.path.hasPrefix(downloads) ? 1 : 0,
              Self.looksLikeCopy(copy.url) ? 1 : 0,
              copy.created,
+             copy.path.count,
              copy.path)
         }
         return copies.min { rank($0) < rank($1) }

@@ -173,7 +173,7 @@ struct FilesView: View {
             .buttonStyle(PillButtonStyle(filled: true))
             .disabled(tickedCopies.isEmpty || files.isComparing)
             .padding(.top, 18)
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button("Tick extras") { tickedCopies = suggested }
                 .disabled(suggested.isEmpty || tickedCopies == suggested)
                 .help("Ticks every extra copy that would free space, and keeps one of each file")
@@ -187,7 +187,9 @@ struct FilesView: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.system(size: 13, weight: .semibold))
+        .font(.system(size: 12, weight: .semibold))
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(Theme.cream)
         .padding(.top, 14)
         if changedNote {
