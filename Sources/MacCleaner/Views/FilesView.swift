@@ -253,6 +253,7 @@ struct FilesView: View {
                         Text(text).foregroundStyle(Theme.soft).layoutPriority(1)
                     }
                     Text(file.url.deletingLastPathComponent().displayPath).foregroundStyle(Theme.muted)
+                        .help(file.url.displayPath)
                     if let reason {
                         Text(reason).foregroundStyle(Theme.yellow).layoutPriority(1)
                     }
@@ -355,6 +356,7 @@ struct FilesView: View {
                 Text(copy.url.lastPathComponent).font(.system(size: 13, weight: .semibold))
                 HStack(spacing: 8) {
                     Text(copy.url.deletingLastPathComponent().displayPath).foregroundStyle(Theme.muted)
+                        .help(copy.url.displayPath)
                     if let protection {
                         Text(protection).foregroundStyle(Theme.yellow).layoutPriority(1)
                     } else if isLast {

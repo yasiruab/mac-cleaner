@@ -81,7 +81,10 @@ final class FilePlaces {
         // Photo libraries, app bundles and so on look like one file in Finder.
         if !folder.pathExtension.isEmpty,
            (try? folder.resourceValues(forKeys: [.isPackageKey]))?.isPackage == true { return .managed }
-        if parent == .project || FileManager.default.fileExists(atPath: path + "/.git") { return .project }
+        let has = { FileManager.default.fileExists(atPath: path + "/" + $0) }
+        // Git's own store, when it isn't in a hidden .git folder. Losing one file breaks it.
+        if has("objects") && has("refs") && has("HEAD") { return .managed }
+        if parent == .project || has(".git") { return .project }
         return .personal
     }
 
