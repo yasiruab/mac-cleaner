@@ -8,7 +8,7 @@ enum SystemSpace {
     static let hiddenTitle = "Private or hidden"
 
     private static let macOSTitle = "macOS"
-    private static let startupTitle = "Startup and security files"
+    private static let startupTitle = "Startup files"
     private static let updateTitle = "macOS updates"
     private static let memoryTitle = "Memory and sleep files"
     private static let usersTitle = "Shared and other users"
@@ -21,7 +21,7 @@ enum SystemSpace {
         updateTitle: "Used while macOS installs updates",
         memoryTitle: "Where macOS keeps memory when it runs out or your Mac sleeps",
         usersTitle: "Files from other people's accounts, or shared between them",
-        hiddenTitle: "What Whiskling can't see into, such as private app data, the Trash and backup snapshots",
+        hiddenTitle: "What macOS keeps private, such as Mail and the Trash",
     ]
 
     /// Where the disk that holds your files is mounted. Its folders also appear at the top
@@ -33,6 +33,11 @@ enum SystemSpace {
 
     static func isPresent(in root: FileNode) -> Bool {
         root.children.contains { $0.isSynthetic && $0.name == title }
+    }
+
+    /// True for "System and hidden" and everything inside it.
+    static func contains(_ node: FileNode) -> Bool {
+        (node.isSynthetic && node.name == title) || node.parent.map(contains) ?? false
     }
 
     /// Adds "System and hidden" to a finished scan of the home folder or the whole disk.
@@ -59,6 +64,11 @@ enum SystemSpace {
         guard let disk = DiskSpace.current() else { return }
         let found = root.size + parts.reduce(Int64(0)) { $0 + $1.size }
         let hidden = group(hiddenTitle, at: root.url, size: max(disk.total - disk.free - found, 0), children: lockedFolders(in: root))
+        // The ones with names people recognise come first.
+        hidden.children.sort {
+            let known = (FriendlyNames.knows($0), FriendlyNames.knows($1))
+            return known.0 == known.1 ? $0.name.localizedStandardCompare($1.name) == .orderedAscending : known.0
+        }
         parts.append(hidden)
 
         let system = group(title, at: root.url, children: parts)
@@ -82,6 +92,8 @@ enum SystemSpace {
             if Task.isCancelled { break }
             let name = url.lastPathComponent
             if ["Applications", "Users", "Volumes"].contains(name) { continue }
+            // Skips network mount points such as "home", which can be slow to answer.
+            guard volume.isEqual(volumeID(url.path)) else { continue }
             result.append(scan(foldersAlsoAtTop.contains(name) ? URL(fileURLWithPath: "/" + name, isDirectory: true) : url))
         }
 
@@ -95,7 +107,9 @@ enum SystemSpace {
 
     /// The folders the scan wasn't allowed into, to show what the hidden space may belong to.
     /// macOS doesn't give their sizes.
+    /// Skips caches, which are small and have the same names as the folders they belong to.
     private static func lockedFolders(in node: FileNode) -> [FileNode] {
+        if node.url.path == Paths.inHome("Library/Caches").path { return [] }
         if node.isUnreadable {
             let copy = FileNode(url: node.url, isDirectory: true)
             copy.isUnreadable = true
