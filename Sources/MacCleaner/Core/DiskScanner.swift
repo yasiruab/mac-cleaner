@@ -58,6 +58,9 @@ enum DiskScanner {
         let node = scanDirectory(root, rootVolume: rootVolume, counter: counter, large: &large)
         if root.canonicalPath == Paths.home.canonicalPath, !Task.isCancelled {
             separateApps(in: node, counter: counter)
+            SystemSpace.add(to: node, counter: counter)
+        } else if root.path == "/", !Task.isCancelled {
+            SystemSpace.add(to: node, counter: counter)
         }
         large.sort { $0.size > $1.size }
         return ScanResult(root: node, largeFiles: large)
@@ -95,7 +98,7 @@ enum DiskScanner {
         home.children.sort { $0.size > $1.size }
     }
 
-    private static func scanDirectory(
+    static func scanDirectory(
         _ url: URL, rootVolume: NSObject?, counter: ScanCounter, large: inout [LargeFile]
     ) -> FileNode {
         let node = FileNode(url: url, isDirectory: true)
