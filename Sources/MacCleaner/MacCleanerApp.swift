@@ -14,6 +14,9 @@ enum Launcher {
 }
 
 struct MacCleanerApp: App {
+    /// The download page, which always shows the newest version.
+    static let website = URL(string: "https://yasiruab.github.io/mac-cleaner/")!
+
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var scan = ScanModel()
     @StateObject private var cleanup = CleanupModel()
@@ -34,6 +37,14 @@ struct MacCleanerApp: App {
                 .frame(minWidth: 960, minHeight: 620)
         }
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { NSWorkspace.shared.open(Self.website) }
+            }
+            CommandGroup(replacing: .help) {
+                Button("Whiskling Website") { NSWorkspace.shared.open(Self.website) }
+            }
+        }
     }
 }
 

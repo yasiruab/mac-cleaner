@@ -9,7 +9,7 @@ import UserNotifications
 enum SpaceWatch {
     static let argument = "--check-free-space"
     /// Must match the file build-app.sh puts in Contents/Library/LaunchAgents.
-    private static let agent = SMAppService.agent(plistName: "local.maccleaner.app.space-check.plist")
+    private static let agent = SMAppService.agent(plistName: "io.github.yasiruab.whiskling.space-check.plist")
     private static let lastWarningKey = "lastLowSpaceWarning"
 
     enum Status { case off, on, needsApproval }
@@ -24,6 +24,11 @@ enum SpaceWatch {
 
     /// Returns a message to show when it couldn't be turned on.
     static func turnOn() async -> String? {
+        // macOS runs the hourly check from where the app is now, so that has to be a lasting place.
+        let path = Bundle.main.bundlePath
+        if path.hasPrefix("/Volumes/") || path.contains("/AppTranslocation/") {
+            return "Move Whiskling to your Applications folder and open it from there first."
+        }
         let allowed = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         guard allowed else { return "Turn on notifications for Whiskling in System Settings first." }
         do {

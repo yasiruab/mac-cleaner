@@ -89,7 +89,7 @@ enum SafetyGuard {
     private static let systemDataFolders: Set<String> = [
         "addressbook", "apple", "callhistorydb", "callhistorytransactions", "clouddocs", "crashreporter",
         "differentialprivacy", "dock", "facetime", "fileprovider", "icloud", "icdd", "knowledge",
-        "maccleaner", "mobilesync", "syncservices",
+        "mobilesync", "syncservices",
     ]
 
     private static func appDataProtectionReason(for url: URL) -> String? {
@@ -100,6 +100,7 @@ enum SafetyGuard {
             guard path.hasPrefix(prefix) else { continue }
             let parts = path.dropFirst(prefix.count).split(separator: "/")
             guard let first = parts.first?.lowercased(), parts.count <= 2 else { return "Too deep to be an app's folder" }
+            if first == "whiskling" { return "Belongs to Whiskling" }
             if first.hasPrefix("com.apple.") || systemDataFolders.contains(first) { return "Belongs to macOS" }
             return nil
         }

@@ -1,14 +1,22 @@
 import Foundation
 
 /// Saves the last Space Map scan and the last Cleanup measurement to
-/// ~/Library/Application Support/MacCleaner so they show again on launch.
+/// ~/Library/Application Support/Whiskling so they show again on launch.
 enum ResultsStore {
-    static var directory: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MacCleaner", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    static let directory: URL = {
+        let fm = FileManager.default
+        let support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = support.appendingPathComponent("Whiskling", isDirectory: true)
+        // Before 1.0 the folder was called MacCleaner. Other apps may use that name too,
+        // so only take it over when it holds Whiskling's own files.
+        let old = support.appendingPathComponent("MacCleaner", isDirectory: true)
+        if !fm.fileExists(atPath: dir.path),
+           fm.fileExists(atPath: old.appendingPathComponent("last-scan.plist").path) {
+            try? fm.moveItem(at: old, to: dir)
+        }
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
+    }()
 
     static var scanURL: URL { directory.appendingPathComponent("last-scan.plist") }
     static var cleanupURL: URL { directory.appendingPathComponent("last-cleanup.plist") }

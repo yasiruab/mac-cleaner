@@ -175,7 +175,7 @@ struct ScanRecord: Codable, Identifiable, Hashable {
     let free: Int64?
 }
 
-/// Keeps a small summary of each scan in ~/Library/Application Support/MacCleaner/scans.
+/// Keeps a small summary of each scan in ~/Library/Application Support/Whiskling/scans.
 struct ScanArchive {
     let directory: URL
 

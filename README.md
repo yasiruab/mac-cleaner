@@ -1,7 +1,12 @@
 # Whiskling
 
-A small personal macOS app that shows what's taking up disk space and helps you
-reclaim it safely. SwiftUI, macOS 14 or newer.
+A free macOS app that shows what's taking up disk space and helps you reclaim it
+safely. SwiftUI, macOS 14 or newer, Apple silicon and Intel.
+
+**[Download Whiskling](https://yasiruab.github.io/mac-cleaner/)**
+
+It's free and comes as is, without any warranty. It has no accounts, ads or tracking,
+and sends nothing from your Mac.
 
 ## What it does
 
@@ -13,7 +18,7 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   keeps private), so the map adds up to the space in use.
 - **Growing**: compares the last scan with an earlier one of the same folder and lists
   what got bigger or smaller. A small summary of each scan is kept in
-  `~/Library/Application Support/MacCleaner/scans`: all of them for a week, then one a
+  `~/Library/Application Support/Whiskling/scans`: all of them for a week, then one a
   day for 90 days.
 - **Low space warning**: when less than a tenth of the disk is free (50 GB at most),
   every screen says so. Tick *Warn me when space runs low* on the Growing screen to also
@@ -57,9 +62,9 @@ reclaim it safely. SwiftUI, macOS 14 or newer.
   Photos libraries, `.ssh`. Key folders like `~/Library` or `~/Downloads` can't be
   trashed themselves, only things inside them.
 - Every move is logged to
-  `~/Library/Application Support/MacCleaner/trash-log.json`.
+  `~/Library/Application Support/Whiskling/trash-log.json`.
 
-## Run it
+## Build it yourself
 
 Needs Xcode 15 or newer (or its command line tools).
 
@@ -84,16 +89,26 @@ The first time, macOS may ask to let `codesign` use the key: choose Always Allow
 Without a certificate it signs ad hoc, and Full Disk Access has to be switched
 on again after each rebuild.
 
+## Release a new version
+
+1. Raise `VERSION` and `BUILD` in `build-app.sh`. Never change `BUNDLE_ID`.
+2. Run `./release.sh` on a Mac where Xcode is signed in to the paid developer team. It
+   signs the app, has Apple check it and makes `build/release/Whiskling.dmg`.
+3. Open that file on a Mac and try the app.
+4. Create a GitHub release tagged `v` plus the version, with `Whiskling.dmg` attached.
+   Keep that file name: the download button always fetches it from the newest release.
+5. Update the version on the download page, `docs/index.html`.
+
 ## Name and icon
 
-The app was first called Mac Cleaner. The Swift target, the bundle identifier
-(`local.maccleaner.app`) and the data folder keep the old name on purpose, so
-saved scans, history and macOS permissions carry over.
+The app was first called Mac Cleaner, and the Swift target still is. Version 1.0 moved
+the data folder from `MacCleaner` to `Whiskling` and changed the bundle identifier from
+`local.maccleaner.app`, so permissions given to earlier builds have to be given again.
 
 `Resources/AppIcon.svg` is the icon's source and `Resources/AppIcon.icns` is what
 ships in the app.
 
-## Not in v1 yet
+## Not included yet
 
 Docker image cleanup, deleting unavailable
 simulators (`xcrun simctl delete unavailable`), scheduled scans.

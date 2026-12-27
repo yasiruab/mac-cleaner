@@ -1,19 +1,23 @@
 #!/bin/bash
 # Builds a release copy of Whiskling and wraps it in a .app bundle
 # so it can be moved to /Applications. Output: build/Whiskling.app
+# UNIVERSAL=1 ./build-app.sh builds for Intel Macs too, as release.sh does.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="Whiskling"
 PRODUCT="MacCleaner"      # Swift target name
 EXECUTABLE="Whiskling"    # name inside the bundle, shown in Activity Monitor
-# Keeps the app's original identifier so macOS permissions carry over.
-BUNDLE_ID="local.maccleaner.app"
-VERSION="0.1.0"
+# Never change this: macOS ties each person's permissions and settings to it.
+BUNDLE_ID="io.github.yasiruab.whiskling"
+VERSION="1.0"
+BUILD="1"                 # goes up with every release
 
 echo "Building release binary…"
-swift build -c release
-BIN_DIR="$(swift build -c release --show-bin-path)"
+ARCHS=()
+if [ "${UNIVERSAL:-0}" = "1" ]; then ARCHS=(--arch arm64 --arch x86_64); fi
+swift build -c release ${ARCHS[@]+"${ARCHS[@]}"}
+BIN_DIR="$(swift build -c release ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)"
 
 APP="build/${APP_NAME}.app"
 rm -rf "$APP"
@@ -33,11 +37,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleVersion</key><string>${BUILD}</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key><string>Whiskling asks Finder to move the apps you choose to the Trash.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Whiskling adds up the size of what's on your Desktop. Nothing leaves your Mac.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Whiskling adds up the size of what's in Documents. Nothing leaves your Mac.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Whiskling adds up the size of what's in Downloads and finds old installers. Nothing leaves your Mac.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Whiskling adds up the size of what's on the drive you chose. Nothing leaves your Mac.</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>Whiskling adds up the size of what's on the network drive you chose. Nothing leaves your Mac.</string>
 </dict>
 </plist>
 PLIST
@@ -60,6 +70,10 @@ cat > "$APP/Contents/Library/LaunchAgents/${BUNDLE_ID}.space-check.plist" <<PLIS
 </plist>
 PLIST
 
+# The hardened runtime is required for release. With it, asking Finder to move
+# an app to the Trash needs the entitlement in Whiskling.entitlements.
+SIGN_OPTIONS=(--force --options runtime --entitlements Resources/Whiskling.entitlements)
+
 # Sign with a real certificate when one is available. macOS remembers Full
 # Disk Access by the app's signing identity, so a stable certificate keeps
 # the permission across rebuilds; an ad-hoc signature changes every build and
@@ -81,11 +95,11 @@ fi
 
 if [ -n "$IDENTITY" ]; then
     echo "Signing with: $IDENTITY_NAME"
-    codesign --force --timestamp=none --sign "$IDENTITY" "$APP"
+    codesign "${SIGN_OPTIONS[@]}" --timestamp=none --sign "$IDENTITY" "$APP"
 else
     echo "No developer certificate found; signing ad hoc."
     echo "(Only matters if you turn on Full Disk Access, which is optional.)"
-    codesign --force --sign - "$APP"
+    codesign "${SIGN_OPTIONS[@]}" --sign - "$APP"
 fi
 codesign --verify --verbose=1 "$APP"
 
