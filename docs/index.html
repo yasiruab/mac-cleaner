@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Whiskling for Mac</title>
+<meta name="description" content="Whiskling is a free Mac app that shows what's taking up your disk and helps you clear it safely.">
+<meta property="og:title" content="Whiskling for Mac">
+<meta property="og:description" content="See what's filling your Mac, and sweep out what you don't need. Free.">
+<meta property="og:image" content="https://yasiruab.github.io/mac-cleaner/icon.png">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{color-scheme:dark;--ground:#143A40;--raised:#1C464D;--cream:#FBF3E4;--soft:#C5DADB;--ink:#0C2A2F;--coral:#FF7A59;--amber:#FFB545;--yellow:#F7E08A;--mint:#7FD6B2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--cream);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.name{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.3vw,56px)}h2{font-size:clamp(28px,3.4vw,42px)}h3{font-size:20px;line-height:1.2}
+p{margin:0;max-width:62ch}a{color:inherit}img,svg{display:block;max-width:100%}
+.band{padding:clamp(44px,6vw,88px) max(5vw,20px)}.in{max-width:1200px;margin:auto}
+header{display:flex;align-items:center;gap:12px;padding:20px max(5vw,20px);max-width:1330px;margin:auto}
+header img{width:44px;height:44px}.name{font-size:18px;margin-right:auto}header a{padding:12px 0}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:center;padding-block:clamp(12px,2vw,28px) clamp(48px,6vw,88px)}
+.hero p{margin-top:20px;font-size:19px;color:var(--soft)}
+.get{display:inline-block;margin-top:30px;background:var(--amber);color:var(--ink);font-weight:700;font-size:18px;text-decoration:none;padding:16px 30px;border-radius:99px}
+.get:hover{background:var(--yellow)}a:focus-visible{outline:3px solid var(--cream);outline-offset:4px;border-radius:6px}.get:focus-visible{border-radius:99px}
+.hero .fine{font-size:15px;margin-top:16px}.hero .example{font-size:14px;margin-top:8px}
+svg text{font:700 25px Archivo,sans-serif;font-stretch:110%;fill:var(--ink);text-anchor:middle}svg text.big{font-weight:800;font-size:36px;font-stretch:125%}svg tspan{font-weight:600;font-size:25px}
+.example{font-size:14px;color:var(--soft);text-align:right}
+.shots{background:var(--amber);color:var(--ink)}
+.shots p{margin-top:14px}
+.shots img{margin-top:36px;width:100%;height:auto;border-radius:14px;box-shadow:0 22px 44px #0c2a2f59}
+.does{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:40px}
+.does p{margin-top:8px;font-size:16px}
+.safe{background:var(--cream);color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px)}
+dl{margin:0;display:grid;gap:26px}dt{font-weight:700;font-size:19px}dd{margin:4px 0 0;max-width:62ch}
+ol{margin:0;padding:0;list-style:none;display:grid;gap:22px;counter-reset:n}
+ol li{counter-increment:n;display:grid;grid-template-columns:48px minmax(0,1fr);gap:18px;align-items:start}
+ol li::before{content:counter(n);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--coral);color:var(--ink);font:800 20px Archivo,sans-serif}
+ol b{display:block;font-size:19px}ol div{color:var(--soft)}ol b{color:var(--cream)}
+footer{padding:32px max(5vw,20px) 48px;background:var(--ink);color:var(--soft);font-size:15px}
+footer .in{display:flex;flex-wrap:wrap;gap:12px 32px}footer p{margin-right:auto}
+@media(max-width:900px){.does{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.does{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><img src="icon.png" alt=""><span class="name">Whiskling</span><a href="#install">How to install</a></header>
+<main>
+<div class="band hero in" style="max-width:1330px">
+  <div>
+    <h1>See what's filling your Mac, and sweep it out</h1>
+    <p>Whiskling draws your disk as a broom. The wider the bristle, the more space it takes. Click one to look inside, tick what you don't need, and move it to the Trash.</p>
+    <a class="get" href="https://github.com/yasiruab/mac-cleaner/releases/latest/download/Whiskling.dmg">Download for Mac</a>
+    <p class="fine">Free. Version 1.0, for macOS 14 or newer on Apple silicon and Intel.</p>
+  </div>
+  <div><svg viewBox="20 -70 1160 900" role="img" aria-label="A whisk broom whose bristles show what takes space: App data 82 GB, Movies 61 GB, Library 44 GB, Apps 38 GB, Downloads 27 GB, everything else 24 GB"><g fill="#FBF3E4"><path d="M478 246 L572 172 L628 172 L722 246 A122 122 0 0 1 478 246Z" stroke="#FBF3E4" stroke-width="12" stroke-linejoin="round"/><path d="M600 200 L700 -30" stroke="#FBF3E4" stroke-width="66" stroke-linecap="round"/></g><path fill="#FF7A59" stroke="#FF7A59" stroke-width="8" stroke-linejoin="round" d="M41 275A560 560 0 0 0 269 702L517 357A135 135 0 0 1 465 260Z"/><text x="272" y="425" class="big">App data<tspan x="272" dy="38">82 GB</tspan></text><path fill="#FFB545" stroke="#FFB545" stroke-width="8" stroke-linejoin="round" d="M277 708A560 560 0 0 0 626 809L603 385A135 135 0 0 1 525 362Z"/><text x="496" y="607" class="big">Movies<tspan x="496" dy="38">61 GB</tspan></text><path fill="#F7E08A" stroke="#F7E08A" stroke-width="8" stroke-linejoin="round" d="M636 809A560 560 0 0 0 886 731L666 368A135 135 0 0 1 612 384Z"/><text transform="translate(710 605) rotate(72.8)" dy="9">Library <tspan>44 GB</tspan></text><path fill="#7FD6B2" stroke="#7FD6B2" stroke-width="8" stroke-linejoin="round" d="M895 726A560 560 0 0 0 1059 571L708 331A135 135 0 0 1 674 363Z"/><text transform="translate(855 520) rotate(46.6)" dy="9">Apps <tspan>38 GB</tspan></text><path fill="#5BB8D9" stroke="#5BB8D9" stroke-width="8" stroke-linejoin="round" d="M1064 563A560 560 0 0 0 1133 421L727 295A135 135 0 0 1 714 322Z"/><text transform="translate(935 413) rotate(25.9)" dy="9">Downloads <tspan>27 GB</tspan></text><path fill="#9DB8B8" stroke="#9DB8B8" stroke-width="8" stroke-linejoin="round" d="M1136 412A560 560 0 0 0 1159 275L735 260A135 135 0 0 1 730 285Z"/><text transform="translate(967 312) rotate(9.7)" dy="9">Everything else <tspan>24 GB</tspan></text></svg><p class="example" style="max-width:none">Example sizes</p></div>
+</div>
+
+<section class="band shots"><div class="in">
+  <h2>Cleanup finds the usual clutter for you</h2>
+  <p>Caches, logs, old downloads and leftover installers, plus what Xcode and other developer tools leave behind.</p>
+  <img src="cleanup.jpg" width="1920" height="1296" alt="Whiskling's Cleanup screen, with one hanging bristle for each kind of clutter and its size">
+  <div class="does">
+    <div><h3>Apps</h3><p>See how big each app is with its data, and which ones you hardly use. Remove both together.</p></div>
+    <div><h3>Files</h3><p>Find your biggest files, ones you haven't opened in months, and exact copies.</p></div>
+    <div><h3>Growing</h3><p>Compare two scans to see which folders got bigger.</p></div>
+    <div><h3>Low space warning</h3><p>Turn it on to get a notification before your disk fills up.</p></div>
+  </div>
+</div></section>
+
+<section class="band safe"><div class="in two">
+  <h2>You decide what goes, and you can put it back</h2>
+  <dl>
+    <div><dt>Whiskling never deletes anything</dt><dd>It moves things to the Trash. Space is freed only when you empty the Trash yourself, so until then you can put anything back.</dd></div>
+    <div><dt>You see the full list first</dt><dd>Every item and its size is shown before it moves, and nothing moves until you confirm.</dd></div>
+    <div><dt>Your important folders are off limits</dt><dd>Whiskling won't move anything in Documents, Desktop, iCloud Drive, your photo library, Mail or Messages.</dd></div>
+    <div><dt>Nothing leaves your Mac</dt><dd>There's no account, no ads and no tracking. What it finds stays on your Mac.</dd></div>
+  </dl>
+</div></section>
+
+<section class="band" id="install"><div class="in two">
+  <div><h2>Install it</h2><p style="margin-top:16px;color:var(--soft)">Apple has checked this app for malware, so your Mac opens it like any other download.</p></div>
+  <ol>
+    <li><div><b>Open the file you downloaded</b>Whiskling.dmg is in your Downloads folder.</div></li>
+    <li><div><b>Drag Whiskling to Applications</b>Then open it from there.</div></li>
+    <li><div><b>Scan your home folder</b>macOS asks if Whiskling can see folders such as Desktop and Downloads. If you say no, it leaves them out and carries on.</div></li>
+  </ol>
+</div></section>
+</main>
+<footer><div class="in">
+  <p>Whiskling is free and comes as is, without any warranty. Keep a backup of anything you can't lose.</p>
+  <a href="https://github.com/yasiruab/mac-cleaner/issues">Report a problem</a>
+  <a href="https://github.com/yasiruab/mac-cleaner">Source code</a>
+</div></footer>
+</body>
+</html>
